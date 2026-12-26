@@ -13,7 +13,8 @@ public class ClientEvents {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         while (ClientSetup.OPEN_MENU.consumeClick()) {
-            if (mc.screen == null) mc.setScreen(new HelperScreen());
+            if (mc.screen instanceof HelperScreen) mc.setScreen(null);
+            else if (mc.screen == null) mc.setScreen(new HelperScreen());
         }
     }
 }
