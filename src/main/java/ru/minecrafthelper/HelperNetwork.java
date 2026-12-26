@@ -43,10 +43,12 @@ public final class HelperNetwork {
         public ClaimQuest(FriendlyByteBuf b){this.id=b.readUtf(32);}
         public void encode(FriendlyByteBuf b){b.writeUtf(id,32);}
         public void handle(Supplier<NetworkEvent.Context> ctx){
-            ctx.get().enqueueWork(() -> { if(ctx.get().getSender() instanceof ServerPlayer p) {
-                switch(id){case "zombie" -> QuestData.claim(p,"zombie",1);case "jump" -> QuestData.claim(p,"jump",10);case "craft" -> QuestData.claim(p,"craft",1);}
-                HelperNetwork.sync(p);
-            }}); ctx.get().setPacketHandled(true);
+            ctx.get().enqueueWork(() -> {
+                ServerPlayer player = ctx.get().getSender();
+                if (player == null) return;
+                switch(id){case "zombie" -> QuestData.claim(player,"zombie",1);case "jump" -> QuestData.claim(player,"jump",10);case "craft" -> QuestData.claim(player,"craft",1);}
+                HelperNetwork.sync(player);
+            }); ctx.get().setPacketHandled(true);
         }
     }
     public static class RobotCommand {
@@ -55,7 +57,8 @@ public final class HelperNetwork {
         public RobotCommand(FriendlyByteBuf b){command=b.readUtf(32);}
         public void encode(FriendlyByteBuf b){b.writeUtf(command,32);}
         public void handle(Supplier<NetworkEvent.Context> ctx){ctx.get().enqueueWork(() -> {
-            if (!(ctx.get().getSender() instanceof ServerPlayer player)) return;
+            ServerPlayer player = ctx.get().getSender();
+            if (player == null) return;
             var robot = player.serverLevel().getEntitiesOfClass(ru.minecrafthelper.entity.HelperRobotEntity.class,
                     player.getBoundingBox().inflate(256), r -> r.getOwner() == player).stream().findFirst().orElse(null);
             if (robot == null) { player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§eРобот рядом не найден. Сначала вызови его.")); return; }
@@ -71,7 +74,8 @@ public final class HelperNetwork {
         public SummonRobot(FriendlyByteBuf b) {}
         public void encode(FriendlyByteBuf b) {}
         public void handle(Supplier<NetworkEvent.Context> ctx){ctx.get().enqueueWork(() -> {
-            if (!(ctx.get().getSender() instanceof ServerPlayer player)) return;
+            ServerPlayer player = ctx.get().getSender();
+            if (player == null) return;
             var level = player.serverLevel();
             boolean already = !level.getEntitiesOfClass(ru.minecrafthelper.entity.HelperRobotEntity.class,
                     player.getBoundingBox().inflate(256), robot -> robot.getOwner() == player).isEmpty();
@@ -105,7 +109,10 @@ public final class HelperNetwork {
         public ReturnToDeath() {}
         public ReturnToDeath(FriendlyByteBuf b) {}
         public void encode(FriendlyByteBuf b) {}
-        public void handle(Supplier<NetworkEvent.Context> ctx){ctx.get().enqueueWork(() -> { if(ctx.get().getSender() instanceof ServerPlayer p) DeathReturnService.returnPlayer(p); });ctx.get().setPacketHandled(true);}
+        public void handle(Supplier<NetworkEvent.Context> ctx){ctx.get().enqueueWork(() -> {
+            ServerPlayer player = ctx.get().getSender();
+            if (player != null) DeathReturnService.returnPlayer(player);
+        });ctx.get().setPacketHandled(true);}
     }
     public static class LocateStructure {
         private final String structureId, label;

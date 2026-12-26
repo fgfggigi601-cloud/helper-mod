@@ -11,6 +11,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -51,7 +52,7 @@ public final class StructureTracker {
 
     @SubscribeEvent
     public static void renderHud(RenderGuiOverlayEvent.Post event) {
-        if (target == null || !event.getOverlay().id().equals(net.minecraft.client.gui.VanillaGuiOverlay.HOTBAR.id())) return;
+        if (target == null || !event.getOverlay().id().equals(VanillaGuiOverlay.HOTBAR.id())) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
         if (!mc.level.dimension().location().toString().equals(dimension)) {
