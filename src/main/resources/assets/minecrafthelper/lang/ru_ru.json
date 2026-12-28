@@ -1,6 +1,4 @@
 {
   "key.categories.minecrafthelper": "Minecraft Helper",
-  "key.minecrafthelper.open_menu": "Открыть Minecraft Helper",
-  "entity.minecrafthelper.helper_robot": "Робот-помощник",
-  "item.minecrafthelper.delivery_box": "Коробка доставки"
+  "key.minecrafthelper.open_menu": "Открыть Minecraft Helper"
 }

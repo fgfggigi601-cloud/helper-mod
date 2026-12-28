@@ -10,9 +10,6 @@ public class MinecraftHelper {
     public static final String MOD_ID = "minecrafthelper";
     public MinecraftHelper() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
-        ModItems.ITEMS.register(modBus);
-        ru.minecrafthelper.entity.ModEntities.ENTITY_TYPES.register(modBus);
-        modBus.addListener(ru.minecrafthelper.entity.ModEntities::registerAttributes);
         HelperNetwork.register();
         MinecraftForge.EVENT_BUS.register(new CommonEvents());
     }

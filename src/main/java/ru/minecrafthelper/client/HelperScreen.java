@@ -1,93 +1,100 @@
 package ru.minecrafthelper.client;
 
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import ru.minecrafthelper.HelperNetwork;
 
-/** Compact translucent helper panel with three tabs and nested navigation. */
+/** Compact translucent two-tab helper screen. */
 public class HelperScreen extends Screen {
-    private String tab="Поиск", page="root", previousTab="Поиск";
-    private boolean hasPreviousTab=false;
+    private String tab="Поиск", page="root";
+    private String pendingId="", pendingName="", pendingType="";
+    private boolean paletteOpen=false;
+    private static final int PANEL_W=390, PANEL_H=340;
     public HelperScreen(){super(Component.literal("Minecraft Helper"));}
-    @Override protected void init(){ rebuild(); }
-    public void refreshQuestState(){ if(tab.equals("Задания")) rebuild(); }
-    private void selectTab(String next){ if(!tab.equals(next)){previousTab=tab;hasPreviousTab=true;} tab=next;page="root";rebuild(); }
-    private void goBack(){ if(!page.equals("root")){page="root";} else if(hasPreviousTab){tab=previousTab;hasPreviousTab=false;} else {onClose();return;} rebuild(); }
-    private void rebuild(){ clearWidgets(); int w=240, left=width/2-w/2, top=height/2-135;
-        addRenderableWidget(Button.builder(Component.literal("Поиск"),b->selectTab("Поиск")).bounds(left,top-22,w/3-2,20).build());
-        addRenderableWidget(Button.builder(Component.literal("Задания"),b->selectTab("Задания")).bounds(left+w/3,top-22,w/3-2,20).build());
-        addRenderableWidget(Button.builder(Component.literal("Помощь"),b->selectTab("Помощь")).bounds(left+2*w/3,top-22,w/3,20).build());
-        int y=top+35;
-        addRenderableWidget(Button.builder(Component.literal("← Назад"),b->goBack()).bounds(left,y,75,20).build());
-        y+=27;
+    @Override protected void init(){rebuild();}
+    private int left(){return width/2-PANEL_W/2;}
+    private int top(){return height/2-PANEL_H/2;}
+    private void back(){
+        if(!pendingId.isEmpty()){pendingId="";pendingName="";pendingType="";rebuild();return;}
+        switch(page){case "ores","structures" -> page="root";case "world","nether","end" -> page="structures";default -> {tab="Поиск";page="root";}}
+        rebuild();
+    }
+    private void choose(String id,String name,String type){
+        if(id.equals(pendingId)&&type.equals(pendingType)){
+            if(type.equals("ore")){OreScanner.selectCommonOre(id);if(minecraft.player!=null)minecraft.player.displayClientMessage(Component.literal("§aПоиск запущен: "+name),false);}
+            else {HelperNetwork.locateStructure(id,name);}
+            onClose();
+        } else {pendingId=id;pendingName=name;pendingType=type;rebuild();}
+    }
+    private void addAction(String text,int x,int y,int w,int h,Runnable action,boolean selected){
+        addRenderableWidget(new TranslucentButton(x,y,w,h,Component.literal(text),b->action.run(),selected));
+    }
+    private void rebuild(){
+        clearWidgets(); int l=left(),t=top();
+        addAction("✕",l+8,t+8,25,20,this::onClose,false);
+        addAction("← Назад",l+38,t+8,78,20,this::back,false);
+        addAction("Поиск",l+125,t+8,110,20,()->{tab="Поиск";page="root";pendingId="";rebuild();},tab.equals("Поиск"));
+        addAction("Помощь",l+240,t+8,110,20,()->{tab="Помощь";page="root";pendingId="";rebuild();},tab.equals("Помощь"));
+        int y=t+66;
         if(tab.equals("Поиск")){
             if(page.equals("root")){
-                addRenderableWidget(Button.builder(Component.literal("Поиск руд"),b->{page="ores";rebuild();}).bounds(left+20,y+5,200,20).build());
-                addRenderableWidget(Button.builder(Component.literal("Поиск структур"),b->{page="structures";rebuild();}).bounds(left+20,y+32,200,20).build());
+                addAction("Поиск руд",l+45,y,300,25,()->{page="ores";pendingId="";rebuild();},false);
+                addAction("Поиск структур",l+45,y+35,300,25,()->{page="structures";pendingId="";rebuild();},false);
             } else if(page.equals("ores")){
-                String[] ores={"Уголь","Железо","Золото","Медь","Лазурит","Редстоун","Алмаз","Изумруд","Кварц Нижнего мира","Древние обломки"};
+                String[] names={"Уголь","Железо","Золото","Медь","Лазурит","Редстоун","Алмазы","Изумруды","Кварц Нижнего мира","Древние обломки"};
                 String[] ids={"coal","iron","gold","copper","lapis","redstone","diamond","emerald","quartz","debris"};
-                for(int i=0;i<ores.length;i++){
-                    final String name=ores[i], id=ids[i];
-                    addRenderableWidget(Button.builder(Component.literal(name),b->{
-                        OreScanner.selectCommonOre(id);
-                        Minecraft.getInstance().player.displayClientMessage(Component.literal("§bСканирование: "+name+". Ищу только в уже загруженных чанках рядом с игроком."),false);
-                    }).bounds(left+20,y+i*18,200,17).build());
-                }
-                addRenderableWidget(Button.builder(Component.literal("Остановить сканирование"),b->{OreScanner.stop();Minecraft.getInstance().player.displayClientMessage(Component.literal("§7Сканирование остановлено."),false);}).bounds(left+20,top+252,200,18).build());
+                for(int i=0;i<ids.length;i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
+                    addAction(label,l+45,y+i*23,300,21,()->choose(id,name,"ore"),id.equals(pendingId));}
+                addAction("Остановить поиск руд",l+45,t+309,300,21,()->{OreScanner.stop();pendingId="";rebuild();},false);
+            } else if(page.equals("structures")){
+                addAction("Верхний мир",l+45,y,300,24,()->{page="world";pendingId="";rebuild();},false);
+                addAction("Нижний мир",l+45,y+34,300,24,()->{page="nether";pendingId="";rebuild();},false);
+                addAction("Край",l+45,y+68,300,24,()->{page="end";pendingId="";rebuild();},false);
             } else {
-                String[] structures={"Деревня","Крепость","Бастион","Древний город","Лесной особняк","Храм пустыни","Храм джунглей","Океанический монумент","Разрушенный портал","Крепость Нижнего мира"};
-                String[] ids={"minecraft:village_plains","minecraft:stronghold","minecraft:bastion_remnant","minecraft:ancient_city","minecraft:mansion","minecraft:desert_pyramid","minecraft:jungle_pyramid","minecraft:ocean_monument","minecraft:ruined_portal","minecraft:fortress"};
-                for(int i=0;i<structures.length;i++){
-                    final String name=structures[i], id=ids[i];
-                    addRenderableWidget(Button.builder(Component.literal(name),b->{
-                        Minecraft.getInstance().player.displayClientMessage(Component.literal("§eИщу структуру «"+name+"» на сервере..."),false);
-                        HelperNetwork.locateStructure(id,name);
-                    }).bounds(left+20,y+i*18,200,17).build());
-                }
-                addRenderableWidget(Button.builder(Component.literal("Остановить навигацию"),b->{StructureTracker.clear();Minecraft.getInstance().player.displayClientMessage(Component.literal("§7Навигация остановлена."),false);}).bounds(left+20,top+252,200,18).build());
-            }
-        } else if(tab.equals("Задания")){
-            String[] labels={"Убей 1 зомби","Прыгни 10 раз","Скрафти меч"}; String[] ids={"zombie","jump","craft"};
-            for(int i=0;i<labels.length;i++){
-                final String id=ids[i];
-                String action = ru.minecrafthelper.client.QuestClientData.claimed(id) ? "Получено" : (ru.minecrafthelper.client.QuestClientData.ready(id) ? "Забрать" : "Ещё не выполнено");
-                Button claim = Button.builder(Component.literal(action+": "+labels[i]),b->HelperNetwork.claim(id))
-                        .bounds(left+12,y+i*29,216,22).build();
-                claim.active = ru.minecrafthelper.client.QuestClientData.ready(id);
-                addRenderableWidget(claim);
+                String[] names,ids;
+                if(page.equals("world")){names=new String[]{"Деревня","Крепость","Древний город","Лесной особняк","Храм пустыни","Храм джунглей","Океанический монумент","Разрушенный портал"};ids=new String[]{"minecraft:village_plains","minecraft:stronghold","minecraft:ancient_city","minecraft:mansion","minecraft:desert_pyramid","minecraft:jungle_pyramid","minecraft:ocean_monument","minecraft:ruined_portal"};}
+                else if(page.equals("nether")){names=new String[]{"Бастион","Крепость Нижнего мира"};ids=new String[]{"minecraft:bastion_remnant","minecraft:fortress"};}
+                else {names=new String[]{"Город Края"};ids=new String[]{"minecraft:end_city"};}
+                for(int i=0;i<ids.length;i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
+                    addAction(label,l+45,y+i*25,300,22,()->choose(id,name,"structure"),id.equals(pendingId));}
+                addAction("Остановить навигацию",l+45,t+309,300,21,()->{StructureTracker.clear();pendingId="";rebuild();},false);
             }
         } else {
-            addRenderableWidget(Button.builder(Component.literal("Вызвать робота — 5 алмазов"),b->HelperNetwork.summonRobot()).bounds(left+20,y+5,200,20).build());
-            addRenderableWidget(Button.builder(Component.literal("Вкл./выкл. боевую защиту"),b->HelperNetwork.robotCommand("combat")).bounds(left+20,y+32,200,20).build());
-            addRenderableWidget(Button.builder(Component.literal("Вкл./выкл. сбор предметов"),b->HelperNetwork.robotCommand("collect")).bounds(left+20,y+59,200,20).build());
-            addRenderableWidget(Button.builder(Component.literal("Передать собранные предметы"),b->HelperNetwork.robotCommand("transfer")).bounds(left+20,y+86,200,20).build());
-            addRenderableWidget(Button.builder(Component.literal("Вернуться к месту смерти"),b->HelperNetwork.returnToDeath()).bounds(left+20,y+113,200,20).build());
+            addAction("Вернуться к месту смерти",l+45,y,300,25,HelperNetwork::returnToDeath,false);
         }
-        addRenderableWidget(Button.builder(Component.literal("Закрыть"),b->onClose()).bounds(left+70,top+278,100,20).build());
+        addAction("●",l+354,t+309,25,21,()->{paletteOpen=!paletteOpen;rebuild();},false);
+        if(paletteOpen){
+            String[] swatches={"Бирюзовый","Синий","Фиолетовый","Розовый","Оранжевый","Зелёный","Белый"};
+            int px=l+185, py=t+218;
+            for(int i=0;i<swatches.length;i++){final int index=i;int row=i/4,col=i%4;
+                addAction(swatches[i],px+col*48,py+row*25,46,22,()->{HelperColors.select(index);paletteOpen=false;rebuild();},HelperColors.name().equals(swatches[i]));
+            }
+        }
     }
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
-        int left=width/2-130, top=height/2-135;
-        g.fill(left,top,left+260,top+310,0xD91A1A1A);
-        g.fill(left,top,left+260,top+2,0xFF55C8D8);
-        g.drawCenteredString(font,"Minecraft Helper",width/2,top+8,0xFFFFFFFF);
-        if(tab.equals("Задания")){
-            g.drawString(font,"Прогресс заданий:",left+12,top+145,0xFFDDDDDD);
-            g.drawString(font,"Зомби: "+QuestClientData.progress("zombie")+"/1",left+12,top+160,0xFFAAAAAA);
-            g.drawString(font,"Прыжки: "+QuestClientData.progress("jump")+"/10",left+12,top+172,0xFFAAAAAA);
-            g.drawString(font,"Меч: "+QuestClientData.progress("craft")+"/1",left+12,top+184,0xFFAAAAAA);
-        } else if(tab.equals("Поиск")) {
-            if(page.equals("root")) g.drawString(font,"Выбери категорию поиска",left+12,top+122,0xFFDDDDDD);
-        }
-        else {
-            g.drawString(font,"Следует за владельцем и защищает от монстров.",left+12,top+205,0xFFDDDDDD);
-            g.drawString(font,"Сбор предметов включается только по команде.",left+12,top+218,0xFFAAAAAA);
-            g.drawString(font,"Добыча блоков/руд пока не подключена.",left+12,top+231,0xFFFFC45C);
-        }
+        int l=left(),t=top();g.fill(l,t,l+PANEL_W,t+PANEL_H,0xC91A1A22);
+        g.fill(l,t,l+PANEL_W,t+3,HelperColors.color());
+        g.drawCenteredString(font,"Minecraft Helper",width/2,t+39,HelperColors.color());
+        if(tab.equals("Поиск")&&page.equals("root"))g.drawCenteredString(font,"Выбери, что хочешь найти",width/2,t+112,0xFFE5E5E5);
+        if(tab.equals("Помощь"))g.drawCenteredString(font,"Возвращение к месту последней смерти",width/2,t+112,0xFFE5E5E5);
         super.render(g,mx,my,pt);
     }
     @Override public boolean isPauseScreen(){return false;}
+
+    private static class TranslucentButton extends Button {
+        private final boolean selected;
+        protected TranslucentButton(int x,int y,int w,int h,Component message,OnPress press,boolean selected){
+            super(x,y,w,h,message,press,Button.DEFAULT_NARRATION);this.selected=selected;
+        }
+        @Override protected void renderWidget(GuiGraphics g,int mx,int my,float pt){
+            int bg=selected?0xB944BFAE:(isHoveredOrFocused()?0xA0446470:0x78303A46);
+            g.fill(getX(),getY(),getX()+width,getY()+height,bg);
+            int c=selected?HelperColors.color():0xFFEEEEEE;
+            if(isHoveredOrFocused()||selected){g.fill(getX(),getY(),getX()+width,getY()+1,HelperColors.color());g.fill(getX(),getY()+height-1,getX()+width,getY()+height,HelperColors.color());}
+            g.drawCenteredString(Minecraft.getInstance().font,getMessage(),getX()+width/2,getY()+(height-8)/2,c);
+        }
+    }
 }

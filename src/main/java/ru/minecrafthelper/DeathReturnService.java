@@ -49,7 +49,14 @@ public final class DeathReturnService {
                 Set.of(), player.getYRot(), player.getXRot());
         tag.putBoolean("deathPending", false);
         player.getPersistentData().put("MinecraftHelper", tag);
-        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§aТы возвращён к месту гибели в безопасную точку."));
+        player.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET));
+        var sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WOODEN_SWORD);
+        sword.setDamageValue(sword.getMaxDamage() - 1);
+        player.getInventory().add(sword);
+        var pickaxe = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WOODEN_PICKAXE);
+        pickaxe.setDamageValue(pickaxe.getMaxDamage() - 1);
+        player.getInventory().add(pickaxe);
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§aТы возвращён к месту гибели. Аварийный набор выдан."));
     }
 
     private static BlockPos findSafe(ServerLevel level, BlockPos center) {
