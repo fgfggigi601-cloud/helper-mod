@@ -1,0 +1,77 @@
+name: Build Minecraft Helper 1.2.3 CLEAN
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.1.1'
+
+      # Fail before compiling if any removed robot implementation remains in source/resources.
+      - name: Audit source tree - robot must be removed
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -RniE 'RobotClientEvents|RobotRenderer|RobotEntity|HELPER_ROBOT|helper_robot' src/main; then
+            echo "ERROR: removed robot code/reference found in src/main." >&2
+            exit 1
+          fi
+          echo "Source audit passed."
+
+      # Explicitly delete old output before building to prevent stale .class files.
+      - name: Clean and build
+        run: gradle --no-daemon --refresh-dependencies clean build
+
+      # Check the actual distributable, not just the source tree.
+      - name: Verify final JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t jars < <(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' | sort)
+          if [ "${#jars[@]}" -ne 1 ]; then
+            echo "ERROR: expected exactly one distributable JAR, found ${#jars[@]}." >&2
+            printf '%s\\n' "${jars[@]}"
+            exit 1
+          fi
+          JAR="${jars[0]}"
+          echo "Checking $JAR"
+          if jar tf "$JAR" | grep -Ei 'Robot(ClientEvents|Renderer|Entity)|helper_robot'; then
+            echo "ERROR: obsolete robot classes/resources are packaged." >&2
+            exit 1
+          fi
+          if unzip -p "$JAR" | strings | grep -E 'HELPER_ROBOT|minecrafthelper:helper_robot|RobotClientEvents|RobotRenderer|RobotEntity'; then
+            echo "ERROR: obsolete robot registry references are packaged." >&2
+            exit 1
+          fi
+          if ! unzip -p "$JAR" META-INF/mods.toml | grep -q 'version="1.2.3"'; then
+            echo "ERROR: JAR metadata is not version 1.2.3." >&2
+            exit 1
+          fi
+          sha256sum "$JAR"
+          echo "Final JAR audit passed."
+
+      - name: Upload verified JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: MinecraftHelper-1.2.3-CLEAN-Forge-1.20.1
+          path: build/libs/*.jar
+          if-no-files-found: error
