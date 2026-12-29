@@ -2,6 +2,7 @@ package ru.minecrafthelper.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
@@ -63,8 +64,12 @@ public final class OreScanner {
         var lineType=HelperRenderTypes.linesNoDepth();
         VertexConsumer lines=buffers.getBuffer(lineType);
         float r=HelperColors.red(),g=HelperColors.green(),b=HelperColors.blue();
-        for(BlockPos pos:FOUND) LevelRenderer.renderLineBox(pose,lines,new AABB(pos).inflate(0.015),r,g,b,0.98F);
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        for(BlockPos pos:FOUND) LevelRenderer.renderLineBox(pose,lines,new AABB(pos).inflate(0.015),r,g,b,1.0F);
         buffers.endBatch(lineType);
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
         pose.popPose();
     }
     public static void selectCommonOre(String id) {

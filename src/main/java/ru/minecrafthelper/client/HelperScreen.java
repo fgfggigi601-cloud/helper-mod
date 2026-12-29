@@ -24,7 +24,7 @@ public class HelperScreen extends Screen {
     private int scaledY(int y){return top()+Math.round((y-(height/2-PANEL_H/2))*uiScale());}
     private void back(){
         if(!pendingId.isEmpty()){pendingId="";pendingName="";pendingType="";rebuild();return;}
-        switch(page){case "ores","structures" -> page="root";case "world","nether","end" -> page="structures";default -> {tab="Поиск";page="root";}}
+        switch(page){case "ores","structures" -> page="root";default -> {tab="Поиск";page="root";}}
         rebuild();
     }
     private void choose(String id,String name,String type){
@@ -38,6 +38,12 @@ public class HelperScreen extends Screen {
         float scale=uiScale();
         addRenderableWidget(new TranslucentButton(scaledX(x),scaledY(y),Math.max(1,Math.round(w*scale)),
                 Math.max(1,Math.round(h*scale)),Component.literal(text),b->action.run(),selected));
+    }
+    private void addColorAction(int colorIndex,int x,int y,int w,int h,Runnable action,boolean selected){
+        float scale=uiScale();
+        addRenderableWidget(new ColorSwatchButton(scaledX(x),scaledY(y),
+                Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),
+                colorIndex,b->action.run(),selected));
     }
     private void rebuild(){
         clearWidgets(); int l=width/2-PANEL_W/2,t=height/2-PANEL_H/2;
@@ -57,34 +63,49 @@ public class HelperScreen extends Screen {
                     addAction(label,l+45,y+i*23,300,21,()->choose(id,name,"ore"),id.equals(pendingId));}
                 addAction("Остановить поиск руд",l+45,t+309,300,21,()->{OreScanner.stop();pendingId="";rebuild();},false);
             } else if(page.equals("structures")){
-                addAction("Верхний мир",l+45,y,300,24,()->{page="world";pendingId="";rebuild();},false);
-                addAction("Нижний мир",l+45,y+34,300,24,()->{page="nether";pendingId="";rebuild();},false);
-                addAction("Край",l+45,y+68,300,24,()->{page="end";pendingId="";rebuild();},false);
-            } else {
                 String[] names,ids;
-                if(page.equals("world")){names=new String[]{"Деревня","Крепость","Древний город","Лесной особняк","Храм пустыни","Храм джунглей","Океанический монумент","Разрушенный портал"};ids=new String[]{"minecraft:village_plains","minecraft:stronghold","minecraft:ancient_city","minecraft:mansion","minecraft:desert_pyramid","minecraft:jungle_pyramid","minecraft:ocean_monument","minecraft:ruined_portal"};}
-                else if(page.equals("nether")){names=new String[]{"Бастион","Крепость Нижнего мира"};ids=new String[]{"minecraft:bastion_remnant","minecraft:fortress"};}
-                else {names=new String[]{"Город Края"};ids=new String[]{"minecraft:end_city"};}
-                for(int i=0;i<ids.length;i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
-                    addAction(label,l+45,y+i*25,300,22,()->choose(id,name,"structure"),id.equals(pendingId));}
-                addAction("Остановить навигацию",l+45,t+309,300,21,()->{HelperNetwork.cancelStructureSearch();StructureTracker.clear();pendingId="";rebuild();},false);
+                if(minecraft != null && minecraft.level != null
+                        && minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER){
+                    names=new String[]{"Бастион","Крепость Нижнего мира"};
+                    ids=new String[]{"minecraft:bastion_remnant","minecraft:fortress"};
+                } else if(minecraft != null && minecraft.level != null
+                        && minecraft.level.dimension() == net.minecraft.world.level.Level.END){
+                    names=new String[]{"Город Края"};
+                    ids=new String[]{"minecraft:end_city"};
+                } else {
+                    names=new String[]{"Деревня","Крепость","Древний город","Лесной особняк","Храм пустыни","Храм джунглей","Океанический монумент","Разрушенный портал"};
+                    ids=new String[]{"minecraft:village_plains","minecraft:stronghold","minecraft:ancient_city","minecraft:mansion","minecraft:desert_pyramid","minecraft:jungle_pyramid","minecraft:ocean_monument","minecraft:ruined_portal"};
+                }
+                for(int i=0;i<ids.length;i++){
+                    final String id=ids[i],name=names[i];
+                    String label=id.equals(pendingId)?"Продолжить? — "+name:name;
+                    addAction(label,l+45,y+i*25,300,22,()->choose(id,name,"structure"),id.equals(pendingId));
+                }
+                addAction("Отменить поиск",l+45,t+309,300,21,()->{HelperNetwork.cancelStructureSearch();StructureTracker.clear();pendingId="";rebuild();},false);
             }
         } else {
             addAction("Вернуться к месту смерти",l+45,y,300,25,HelperNetwork::returnToDeath,false);
         }
         addAction("●",l+354,t+309,25,21,()->{paletteOpen=!paletteOpen;rebuild();},false);
         if(paletteOpen){
-            String[] swatches={"Бирюзовый","Синий","Фиолетовый","Розовый","Оранжевый","Зелёный","Белый"};
             int px=l+185, py=t+218;
-            for(int i=0;i<swatches.length;i++){final int index=i;int row=i/4,col=i%4;
-                addAction(swatches[i],px+col*48,py+row*25,46,22,()->{HelperColors.select(index);paletteOpen=false;rebuild();},HelperColors.name().equals(swatches[i]));
+            for(int i=0;i<HelperColors.count();i++){
+                final int index=i; int row=i/4,col=i%4;
+                addColorAction(index,px+col*32,py+row*32,26,26,
+                        ()->{HelperColors.select(index);paletteOpen=false;rebuild();},
+                        HelperColors.colorAt(index)==HelperColors.color());
             }
         }
     }
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         int l=left(),t=top(),pw=panelWidth(),ph=panelHeight();
         g.fill(l,t,l+pw,t+ph,0xC91A1A22);
-        g.fill(l,t,l+pw,t+Math.max(1,Math.round(3*uiScale())),HelperColors.color());
+        int edge=Math.max(1,Math.round(2*uiScale()));
+        int accent=HelperColors.color();
+        g.fill(l,t,l+pw,t+edge,accent);
+        g.fill(l,t+ph-edge,l+pw,t+ph,accent);
+        g.fill(l,t,l+edge,t+ph,accent);
+        g.fill(l+pw-edge,t,l+pw,t+ph,accent);
         g.drawCenteredString(font,"Minecraft Helper",width/2,scaledY(height/2-PANEL_H/2+39),HelperColors.color());
         // The root-page hint used to overlap the second button (at t+101).
         if(tab.equals("Поиск")&&page.equals("root"))g.drawCenteredString(font,"Выбери, что хочешь найти",width/2,scaledY(height/2-PANEL_H/2+142),0xFFE5E5E5);
@@ -92,6 +113,28 @@ public class HelperScreen extends Screen {
         super.render(g,mx,my,pt);
     }
     @Override public boolean isPauseScreen(){return false;}
+
+    private static class ColorSwatchButton extends Button {
+        private final int colorIndex;
+        private final boolean selected;
+        protected ColorSwatchButton(int x,int y,int w,int h,int colorIndex,OnPress press,boolean selected){
+            super(x,y,w,h,Component.empty(),press,Button.DEFAULT_NARRATION);
+            this.colorIndex=colorIndex;this.selected=selected;
+        }
+        @Override protected void renderWidget(GuiGraphics g,int mx,int my,float pt){
+            int inset=selected||isHoveredOrFocused()?1:3;
+            g.fill(getX(),getY(),getX()+width,getY()+height,0xCC101018);
+            int color=HelperColors.colorAt(colorIndex);
+            g.fill(getX()+inset,getY()+inset,getX()+width-inset,getY()+height-inset,color);
+            if(selected||isHoveredOrFocused()){
+                int border=selected?0xFFFFFFFF:0xFFE0E0E0;
+                g.fill(getX(),getY(),getX()+width,getY()+1,border);
+                g.fill(getX(),getY()+height-1,getX()+width,getY()+height,border);
+                g.fill(getX(),getY(),getX()+1,getY()+height,border);
+                g.fill(getX()+width-1,getY(),getX()+width,getY()+height,border);
+            }
+        }
+    }
 
     private static class TranslucentButton extends Button {
         private final boolean selected;
