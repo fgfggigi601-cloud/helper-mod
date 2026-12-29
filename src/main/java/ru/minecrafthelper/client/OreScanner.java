@@ -1,10 +1,11 @@
 package ru.minecrafthelper.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.Block;
@@ -60,17 +61,11 @@ public final class OreScanner {
         Minecraft mc=Minecraft.getInstance(); if(mc.level==null||mc.player==null)return;
         PoseStack pose=event.getPoseStack(); var camera=event.getCamera().getPosition();
         pose.pushPose(); pose.translate(-camera.x,-camera.y,-camera.z);
-        var buffers=mc.renderBuffers().bufferSource();
-        var lineType=HelperRenderTypes.linesNoDepth();
-        VertexConsumer lines=buffers.getBuffer(lineType);
+        var buffers=mc.renderBuffers().bufferSource(); VertexConsumer lines=buffers.getBuffer(RenderType.lines());
+        RenderSystem.disableDepthTest(); RenderSystem.depthMask(false);
         float r=HelperColors.red(),g=HelperColors.green(),b=HelperColors.blue();
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
-        for(BlockPos pos:FOUND) LevelRenderer.renderLineBox(pose,lines,new AABB(pos).inflate(0.015),r,g,b,1.0F);
-        buffers.endBatch(lineType);
-        RenderSystem.depthMask(true);
-        RenderSystem.enableDepthTest();
-        pose.popPose();
+        for(BlockPos pos:FOUND) LevelRenderer.renderLineBox(pose,lines,new AABB(pos).inflate(0.015),r,g,b,0.98F);
+        buffers.endBatch(RenderType.lines()); RenderSystem.depthMask(true); RenderSystem.enableDepthTest(); pose.popPose();
     }
     public static void selectCommonOre(String id) {
         switch(id) {

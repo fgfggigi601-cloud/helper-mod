@@ -41,8 +41,9 @@ public final class DeathReturnService {
         }
         BlockPos death = BlockPos.containing(tag.getDouble("deathX"), tag.getDouble("deathY"), tag.getDouble("deathZ"));
         BlockPos safe = findSafe(destination, death);
+        if (safe == null) safe = createEmergencyPlatform(destination, death);
         if (safe == null) {
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§cНе нашёл безопасное место в радиусе 200 блоков. Телепортация отменена."));
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§cНе удалось создать безопасную площадку рядом с местом смерти."));
             return;
         }
         player.teleportTo(destination, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
@@ -52,7 +53,7 @@ public final class DeathReturnService {
         var helmet = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET);
         helmet.setDamageValue(helmet.getMaxDamage() / 2);
         player.getInventory().add(helmet);
-        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§aТы возвращён к месту гибели. Кожаный шлем выдан."));
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§aТы возвращён к месту гибели. Выдан кожаный шлем с половиной прочности."));
     }
 
     private static BlockPos findSafe(ServerLevel level, BlockPos center) {
@@ -62,11 +63,35 @@ public final class DeathReturnService {
                 double angle = (Math.PI * 2.0 * i) / samples;
                 int x = center.getX() + (int)Math.round(Math.cos(angle) * radius);
                 int z = center.getZ() + (int)Math.round(Math.sin(angle) * radius);
-                for (int dy : new int[]{0, 1, -1, 2, -2, 3, -3}) {
-                    BlockPos feet = new BlockPos(x, center.getY() + dy, z);
+                for (int dy = -64; dy <= 64; dy += 4) {
+                    int y=center.getY()+dy;
+                    if(y<level.getMinBuildHeight()+1||y>=level.getMaxBuildHeight()-1)continue;
+                    BlockPos feet = new BlockPos(x, y, z);
                     if (isSafe(level, feet)) return feet;
                 }
             }
+        }
+        return null;
+    }
+
+
+    private static BlockPos createEmergencyPlatform(ServerLevel level, BlockPos death) {
+        int[][] offsets={{10,0},{-10,0},{0,10},{0,-10},{7,7},{7,-7},{-7,7},{-7,-7}};
+        for(int[] offset:offsets){
+            int x=death.getX()+offset[0],z=death.getZ()+offset[1];
+            int y=level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
+            if(y<level.getMinBuildHeight()+2||y>=level.getMaxBuildHeight()-3)continue;
+            BlockPos floor=new BlockPos(x,y-1,z);
+            if(!level.hasChunkAt(floor.offset(-1,0,-1))||!level.hasChunkAt(floor.offset(1,2,1)))continue;
+            boolean clear=true;
+            for(int dx=-1;dx<=1&&clear;dx++)for(int dz=-1;dz<=1&&clear;dz++){
+                BlockPos cell=floor.offset(dx,1,dz);
+                if(!level.getBlockState(cell).getFluidState().isEmpty()||!level.getBlockState(cell.above()).getFluidState().isEmpty()
+                        ||!level.getBlockState(cell).isAir()||!level.getBlockState(cell.above()).isAir())clear=false;
+            }
+            if(!clear)continue;
+            for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)level.setBlockAndUpdate(floor.offset(dx,0,dz),Blocks.DIRT.defaultBlockState());
+            return floor.above();
         }
         return null;
     }
