@@ -15,8 +15,13 @@ public class HelperScreen extends Screen {
     private static final int PANEL_W=390, PANEL_H=340;
     public HelperScreen(){super(Component.literal("Minecraft Helper"));}
     @Override protected void init(){rebuild();}
-    private int left(){return width/2-PANEL_W/2;}
-    private int top(){return height/2-PANEL_H/2;}
+    private float uiScale(){return Math.max(0.1F, Math.min(1.0F, Math.min((width-16.0F)/PANEL_W, (height-16.0F)/PANEL_H)));}
+    private int panelWidth(){return Math.round(PANEL_W*uiScale());}
+    private int panelHeight(){return Math.round(PANEL_H*uiScale());}
+    private int left(){return (width-panelWidth())/2;}
+    private int top(){return (height-panelHeight())/2;}
+    private int scaledX(int x){return left()+Math.round((x-(width/2-PANEL_W/2))*uiScale());}
+    private int scaledY(int y){return top()+Math.round((y-(height/2-PANEL_H/2))*uiScale());}
     private void back(){
         if(!pendingId.isEmpty()){pendingId="";pendingName="";pendingType="";rebuild();return;}
         switch(page){case "ores","structures" -> page="root";case "world","nether","end" -> page="structures";default -> {tab="Поиск";page="root";}}
@@ -30,10 +35,12 @@ public class HelperScreen extends Screen {
         } else {pendingId=id;pendingName=name;pendingType=type;rebuild();}
     }
     private void addAction(String text,int x,int y,int w,int h,Runnable action,boolean selected){
-        addRenderableWidget(new TranslucentButton(x,y,w,h,Component.literal(text),b->action.run(),selected));
+        float scale=uiScale();
+        addRenderableWidget(new TranslucentButton(scaledX(x),scaledY(y),Math.max(1,Math.round(w*scale)),
+                Math.max(1,Math.round(h*scale)),Component.literal(text),b->action.run(),selected));
     }
     private void rebuild(){
-        clearWidgets(); int l=left(),t=top();
+        clearWidgets(); int l=width/2-PANEL_W/2,t=height/2-PANEL_H/2;
         addAction("✕",l+8,t+8,25,20,this::onClose,false);
         addAction("← Назад",l+38,t+8,78,20,this::back,false);
         addAction("Поиск",l+125,t+8,110,20,()->{tab="Поиск";page="root";pendingId="";rebuild();},tab.equals("Поиск"));
@@ -60,7 +67,7 @@ public class HelperScreen extends Screen {
                 else {names=new String[]{"Город Края"};ids=new String[]{"minecraft:end_city"};}
                 for(int i=0;i<ids.length;i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
                     addAction(label,l+45,y+i*25,300,22,()->choose(id,name,"structure"),id.equals(pendingId));}
-                addAction("Остановить навигацию",l+45,t+309,300,21,()->{StructureTracker.clear();pendingId="";rebuild();},false);
+                addAction("Остановить навигацию",l+45,t+309,300,21,()->{HelperNetwork.cancelStructureSearch();StructureTracker.clear();pendingId="";rebuild();},false);
             }
         } else {
             addAction("Вернуться к месту смерти",l+45,y,300,25,HelperNetwork::returnToDeath,false);
@@ -75,11 +82,13 @@ public class HelperScreen extends Screen {
         }
     }
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
-        int l=left(),t=top();g.fill(l,t,l+PANEL_W,t+PANEL_H,0xC91A1A22);
-        g.fill(l,t,l+PANEL_W,t+3,HelperColors.color());
-        g.drawCenteredString(font,"Minecraft Helper",width/2,t+39,HelperColors.color());
-        if(tab.equals("Поиск")&&page.equals("root"))g.drawCenteredString(font,"Выбери, что хочешь найти",width/2,t+112,0xFFE5E5E5);
-        if(tab.equals("Помощь"))g.drawCenteredString(font,"Возвращение к месту последней смерти",width/2,t+112,0xFFE5E5E5);
+        int l=left(),t=top(),pw=panelWidth(),ph=panelHeight();
+        g.fill(l,t,l+pw,t+ph,0xC91A1A22);
+        g.fill(l,t,l+pw,t+Math.max(1,Math.round(3*uiScale())),HelperColors.color());
+        g.drawCenteredString(font,"Minecraft Helper",width/2,scaledY(height/2-PANEL_H/2+39),HelperColors.color());
+        // The root-page hint used to overlap the second button (at t+101).
+        if(tab.equals("Поиск")&&page.equals("root"))g.drawCenteredString(font,"Выбери, что хочешь найти",width/2,scaledY(height/2-PANEL_H/2+142),0xFFE5E5E5);
+        if(tab.equals("Помощь"))g.drawCenteredString(font,"Возвращение к месту последней смерти",width/2,scaledY(height/2-PANEL_H/2+112),0xFFE5E5E5);
         super.render(g,mx,my,pt);
     }
     @Override public boolean isPauseScreen(){return false;}
@@ -94,7 +103,13 @@ public class HelperScreen extends Screen {
             g.fill(getX(),getY(),getX()+width,getY()+height,bg);
             int c=selected?HelperColors.color():0xFFEEEEEE;
             if(isHoveredOrFocused()||selected){g.fill(getX(),getY(),getX()+width,getY()+1,HelperColors.color());g.fill(getX(),getY()+height-1,getX()+width,getY()+height,HelperColors.color());}
-            g.drawCenteredString(Minecraft.getInstance().font,getMessage(),getX()+width/2,getY()+(height-8)/2,c);
+            var font=Minecraft.getInstance().font;
+            float textScale=Math.min(1.0F,(width-8.0F)/Math.max(1,font.width(getMessage())));
+            g.pose().pushPose();
+            g.pose().translate(getX()+width/2.0F,getY()+height/2.0F,0);
+            g.pose().scale(textScale,textScale,1.0F);
+            g.drawCenteredString(font,getMessage(),0,-4,c);
+            g.pose().popPose();
         }
     }
 }
