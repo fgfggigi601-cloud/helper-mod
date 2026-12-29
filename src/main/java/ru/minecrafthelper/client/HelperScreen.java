@@ -50,10 +50,19 @@ public class HelperScreen extends Screen {
                 addAction("Поиск руд",l+45,y,300,25,()->{page="ores";pendingId="";rebuild();},false);
                 addAction("Поиск структур",l+45,y+35,300,25,()->{page="structures";pendingId="";rebuild();},false);
             } else if(page.equals("ores")){
-                String[] names={"Уголь","Железо","Золото","Медь","Лазурит","Редстоун","Алмазы","Изумруды","Кварц Нижнего мира","Древние обломки"};
-                String[] ids={"coal","iron","gold","copper","lapis","redstone","diamond","emerald","quartz","debris"};
+                String dim=minecraft.level==null?"minecraft:overworld":minecraft.level.dimension().location().toString();
+                String[] names,ids;
+                if(dim.equals("minecraft:the_nether")){
+                    names=new String[]{"Золото Нижнего мира","Кварц Нижнего мира","Древние обломки"};
+                    ids=new String[]{"gold","quartz","debris"};
+                } else if(dim.equals("minecraft:the_end")) {
+                    names=new String[0]; ids=new String[0];
+                } else {
+                    names=new String[]{"Уголь","Железо","Золото","Медь","Лазурит","Редстоун","Алмазы","Изумруды"};
+                    ids=new String[]{"coal","iron","gold","copper","lapis","redstone","diamond","emerald"};
+                }
                 for(int i=0;i<ids.length;i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
-                    addAction(label,l+45,y+i*23,300,21,()->choose(id,name,"ore"),id.equals(pendingId));}
+                    addAction(label,l+Math.max(20,(pw-300)/2),y+i*25,Math.min(300,pw-40),22,()->choose(id,name,"ore"),id.equals(pendingId));}
                 addAction("Остановить поиск руд",l+Math.max(20,(pw-300)/2),t+ph-31,Math.min(300,pw-40),21,()->{OreScanner.stop();pendingId="";rebuild();},false);
             } else if(page.equals("structures")){
                 String dim=minecraft.level==null?"minecraft:overworld":minecraft.level.dimension().location().toString();
@@ -81,8 +90,6 @@ public class HelperScreen extends Screen {
         int l=left(),t=top(),pw=panelW(),ph=panelH();g.fill(l,t,l+pw,t+ph,0xC91A1A22);
         g.fill(l,t,l+pw,t+2,HelperColors.color());g.fill(l,t+ph-2,l+pw,t+ph,HelperColors.color());g.fill(l,t,l+2,t+ph,HelperColors.color());g.fill(l+pw-2,t,l+pw,t+ph,HelperColors.color());
         g.drawCenteredString(font,"Minecraft Helper",width/2,t+39,HelperColors.color());
-        if(tab.equals("Поиск")&&page.equals("root"))g.drawCenteredString(font,"Выбери, что хочешь найти",width/2,t+112,0xFFE5E5E5);
-        if(tab.equals("Помощь"))g.drawCenteredString(font,"Возвращение к месту последней смерти",width/2,t+112,0xFFE5E5E5);
         super.render(g,mx,my,pt);
     }
     @Override public boolean isPauseScreen(){return false;}

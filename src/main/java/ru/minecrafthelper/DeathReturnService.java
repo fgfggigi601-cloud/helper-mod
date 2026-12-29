@@ -57,23 +57,45 @@ public final class DeathReturnService {
     }
 
     private static BlockPos findSafe(ServerLevel level, BlockPos center) {
+        // If death happened at/near the surface, search surface positions first and
+        // never select a cave or mineshaft below the player just because its Y is lower.
+        int deathSurfaceY = level.getHeight(
+                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                center.getX(), center.getZ());
+        boolean diedOnSurface = center.getY() >= deathSurfaceY - 6;
+
         for (int radius = 0; radius <= 200; radius += 4) {
             int samples = radius == 0 ? 1 : Math.max(12, radius * 2);
             for (int i = 0; i < samples; i++) {
                 double angle = (Math.PI * 2.0 * i) / samples;
                 int x = center.getX() + (int)Math.round(Math.cos(angle) * radius);
                 int z = center.getZ() + (int)Math.round(Math.sin(angle) * radius);
-                for (int dy = -64; dy <= 64; dy += 4) {
-                    int y=center.getY()+dy;
-                    if(y<level.getMinBuildHeight()+1||y>=level.getMaxBuildHeight()-1)continue;
-                    BlockPos feet = new BlockPos(x, y, z);
-                    if (isSafe(level, feet)) return feet;
+
+                if (diedOnSurface) {
+                    int surfaceY = level.getHeight(
+                            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                    if (surfaceY >= level.getMinBuildHeight() + 1
+                            && surfaceY < level.getMaxBuildHeight() - 1) {
+                        BlockPos surfaceFeet = new BlockPos(x, surfaceY, z);
+                        if (isSafe(level, surfaceFeet)) return surfaceFeet;
+                    }
+                    continue;
+                }
+
+                // For underground deaths, prefer the saved elevation, then expand vertically.
+                for (int step = 0; step <= 64; step += 4) {
+                    int[] offsets = step == 0 ? new int[]{0} : new int[]{step, -step};
+                    for (int dy : offsets) {
+                        int y = center.getY() + dy;
+                        if (y < level.getMinBuildHeight() + 1 || y >= level.getMaxBuildHeight() - 1) continue;
+                        BlockPos feet = new BlockPos(x, y, z);
+                        if (isSafe(level, feet)) return feet;
+                    }
                 }
             }
         }
         return null;
     }
-
 
     private static BlockPos createEmergencyPlatform(ServerLevel level, BlockPos death) {
         int[][] offsets={{10,0},{-10,0},{0,10},{0,-10},{7,7},{7,-7},{-7,7},{-7,-7}};
