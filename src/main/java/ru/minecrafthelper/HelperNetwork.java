@@ -129,6 +129,7 @@ public final class HelperNetwork {
             if (now - data.getLong("MinecraftHelperLastLocateTick") < 20) return;
             data.putLong("MinecraftHelperLastLocateTick", now);
             var level = player.serverLevel();
+            var mh = data.getCompound("MinecraftHelper");
             var key = new ResourceLocation(structureId);
             var structureKey = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE, key);
             var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
@@ -140,7 +141,6 @@ public final class HelperNetwork {
                 return;
             }
             var origin = player.blockPosition();
-            var mh = data.getCompound("MinecraftHelper");
             boolean another = structureId.equals(mh.getString("lastStructureId")) && mh.contains("lastStructureX");
             int oldX = mh.getInt("lastStructureX"), oldZ = mh.getInt("lastStructureZ");
             if (another) {
