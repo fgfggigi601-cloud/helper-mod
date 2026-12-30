@@ -28,6 +28,11 @@ public final class StructureTracker {
                 &&mc.player.distanceToSqr(target.getX()+0.5,target.getY()+0.5,target.getZ()+0.5)<=900.0;
     }
     public static void setTarget(String name,String dim,int x,int y,int z){label=name;dimension=dim;target=new BlockPos(x,y,z);status="Цель найдена";searchingNextVillage=false;}
+    /** Sets a saved player marker as the active navigation target. */
+    public static void setMarkerTarget(String name,String dim,int x,int y,int z){
+        label=(name==null||name.isBlank())?"Метка":name;
+        dimension=dim;target=new BlockPos(x,y,z);status="Метка выбрана";searchingNextVillage=false;
+    }
     public static void notFound(String name){target=null;label=name;status="Не найдено";searchingNextVillage=false;}
     public static void clear(){target=null;status="Навигация остановлена";searchingNextVillage=false;}
     public static boolean active(){return target!=null;}

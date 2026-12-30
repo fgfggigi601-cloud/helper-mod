@@ -3,9 +3,16 @@ package ru.minecrafthelper.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import ru.minecrafthelper.HelperNetwork;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
 
 /** Compact translucent two-tab helper screen. */
 public class HelperScreen extends Screen {
@@ -16,6 +23,22 @@ public class HelperScreen extends Screen {
     private boolean paletteOpen=false;
     private double scrollPosition=0.0, scrollTarget=0.0;
     private int listSize=0;
+    private static final List<Mark> MARKS = new ArrayList<>();
+    private static boolean marksLoaded=false;
+    private static int editingMark=-1, deleteConfirm=-1;
+    private EditBox markNoteBox;
+    private static final class Mark { final String dimension; final int x,y,z; String note;
+        Mark(String dimension,int x,int y,int z,String note){this.dimension=dimension;this.x=x;this.y=y;this.z=z;this.note=note;} }
+    private static Path marksFile(){return Minecraft.getInstance().gameDirectory.toPath().resolve("config").resolve("minecrafthelper-marks.txt");}
+    private static void loadMarks(){
+        if(marksLoaded)return; marksLoaded=true;
+        try{Path f=marksFile();if(!Files.exists(f))return;for(String line:Files.readAllLines(f,StandardCharsets.UTF_8)){
+            String[] a=line.split("\\|",-1);if(a.length!=5)continue;
+            try{String dim=new String(Base64.getDecoder().decode(a[0]),StandardCharsets.UTF_8);String note=new String(Base64.getDecoder().decode(a[4]),StandardCharsets.UTF_8);MARKS.add(new Mark(dim,Integer.parseInt(a[1]),Integer.parseInt(a[2]),Integer.parseInt(a[3]),note));}catch(Exception ignored){}
+        }}catch(Exception ignored){}
+    }
+    private static void saveMarks(){try{Path f=marksFile();Files.createDirectories(f.getParent());List<String> lines=new ArrayList<>();for(Mark m:MARKS)lines.add(Base64.getEncoder().encodeToString(m.dimension.getBytes(StandardCharsets.UTF_8))+"|"+m.x+"|"+m.y+"|"+m.z+"|"+Base64.getEncoder().encodeToString(m.note.getBytes(StandardCharsets.UTF_8)));Files.write(f,lines,StandardCharsets.UTF_8);}catch(Exception ignored){}}
+
     private static final int PANEL_W=390, PANEL_H=340;
     public HelperScreen(){super(Component.literal("Minecraft Helper"));}
     private void saveState(){savedTab=tab;savedPage=page;savedPendingId=pendingId;savedPendingName=pendingName;savedPendingType=pendingType;}
@@ -27,7 +50,7 @@ public class HelperScreen extends Screen {
     private int top(){return (height-panelH())/2;}
     private void back(){
         if(!pendingId.isEmpty()){pendingId="";pendingName="";pendingType="";rebuild();return;}
-        switch(page){case "ores","structures" -> page="root";case "world","nether","end" -> page="structures";default -> {tab="Поиск";page="root";}}
+        switch(page){case "ores","structures" -> page="root";case "world","nether","end" -> page="structures";case "marks" -> page="root";default -> {tab="Поиск";page="root";}}
         rebuild();
     }
     private void choose(String id,String name,String type){
@@ -44,8 +67,8 @@ public class HelperScreen extends Screen {
         clearWidgets(); listSize=0; int l=left(),t=top(); int pw=panelW(), ph=panelH();
         addAction("✕",l+8,t+8,25,20,this::onClose,false);
         addAction("← Назад",l+38,t+8,78,20,this::back,false);
-        addAction("Поиск",l+125,t+8,110,20,()->{tab="Поиск";page="root";pendingId="";rebuild();},tab.equals("Поиск"));
-        addAction("Помощь",l+pw-118,t+8,110,20,()->{tab="Помощь";page="root";pendingId="";rebuild();},tab.equals("Помощь"));
+        addAction("Поиск",l+121,t+8,Math.min(90,pw/4),20,()->{tab="Поиск";page="root";pendingId="";rebuild();},tab.equals("Поиск"));
+        addAction("Помощь",l+pw-Math.min(90,pw/4)-8,t+8,Math.min(90,pw/4),20,()->{tab="Помощь";page="root";pendingId="";rebuild();},tab.equals("Помощь"));
         int y=t+66;
         if(tab.equals("Поиск")){
             if(page.equals("root")){
@@ -81,7 +104,38 @@ public class HelperScreen extends Screen {
                 addAction("Остановить навигацию",l+Math.max(20,(pw-300)/2),t+ph-31,Math.min(300,pw-40),21,()->{StructureTracker.clear();pendingId="";rebuild();},false);
             }
         } else {
-            addAction("Вернуться к месту смерти",l+45,y,300,25,HelperNetwork::returnToDeath,false);
+            if(page.equals("marks")){
+                loadMarks();
+                addAction("＋ Сохранить метку",l+45,y,300,25,()->{
+                    if(minecraft.player==null||minecraft.level==null)return;
+                    var pos=minecraft.player.blockPosition();MARKS.add(0,new Mark(minecraft.level.dimension().location().toString(),pos.getX(),pos.getY(),pos.getZ(),""));
+                    editingMark=0;deleteConfirm=-1;saveMarks();rebuild();
+                },false);
+                int rowY=y+34;
+                if(editingMark>=0&&editingMark<MARKS.size()){
+                    Mark m=MARKS.get(editingMark);markNoteBox=new EditBox(font,l+45,rowY,245,22,Component.literal("Заметка"));
+                    markNoteBox.setMaxLength(20);markNoteBox.setValue(m.note);addRenderableWidget(markNoteBox);
+                    addAction("Сохранить",l+295,rowY,75,22,()->{m.note=markNoteBox==null?"":markNoteBox.getValue();saveMarks();editingMark=-1;rebuild();},false);rowY+=29;
+                }
+                int shown=Math.max(1,(ph-(rowY-t)-75)/34);
+                for(int i=0;i<MARKS.size()&&i<shown;i++){
+                    final int idx=i;Mark m=MARKS.get(i);String label=(m.note.isEmpty()?"Метка":m.note)+" ["+m.x+", "+m.y+", "+m.z+"]";
+                    // Pencil edits only the note; the main row activates navigation.
+                    addAction("✎",l+35,rowY+i*34,30,27,()->{editingMark=idx;deleteConfirm=-1;rebuild();},idx==editingMark);
+                    addAction(label,l+68,rowY+i*34,235,27,()->{
+                        Mark chosen=MARKS.get(idx);
+                        StructureTracker.setMarkerTarget(chosen.note,chosen.dimension,chosen.x,chosen.y,chosen.z);
+                        if(minecraft.player!=null)minecraft.player.displayClientMessage(Component.literal("§aМетка выбрана как цель навигации"),false);
+                        onClose();
+                    },false);
+                    addAction(deleteConfirm==idx?"?":"✕",l+307,rowY+i*34,38,27,()->{
+                        if(deleteConfirm==idx){MARKS.remove(idx);if(editingMark==idx)editingMark=-1;else if(editingMark>idx)editingMark--;deleteConfirm=-1;saveMarks();}else deleteConfirm=idx;rebuild();
+                    },deleteConfirm==idx);
+                }
+            } else {
+                addAction("Вернуться к месту смерти",l+45,y,300,25,HelperNetwork::returnToDeath,false);
+                addAction("Метки",l+45,y+35,300,25,()->{page="marks";rebuild();},false);
+            }
         }
         addAction("●",l+pw-36,t+ph-31,25,21,()->{paletteOpen=!paletteOpen;rebuild();},false);
         if(paletteOpen){
@@ -114,8 +168,10 @@ public class HelperScreen extends Screen {
         int l=left(),t=top(),pw=panelW(),ph=panelH();g.fill(l,t,l+pw,t+ph,0xC91A1A22);
         g.fill(l,t,l+pw,t+2,HelperColors.color());g.fill(l,t+ph-2,l+pw,t+ph,HelperColors.color());g.fill(l,t,l+2,t+ph,HelperColors.color());g.fill(l+pw-2,t,l+pw,t+ph,HelperColors.color());
         g.drawCenteredString(font,"Minecraft Helper",width/2,t+39,HelperColors.color());
+        // Header controls are rendered outside the content scissor.
+        for(int i=0;i<Math.min(4,renderables.size());i++)renderables.get(i).render(g,mx,my,pt);
         g.enableScissor(l+4,t+58,l+pw-4,t+ph-5);
-        super.render(g,mx,my,pt);
+        for(int i=4;i<renderables.size();i++)renderables.get(i).render(g,mx,my,pt);
         g.disableScissor();
         if((page.equals("ores")||page.equals("structures"))&&listSize>Math.max(1,(ph-125)/25)){
             int trackX=l+pw-13,trackTop=t+66,trackBottom=t+ph-52,trackH=Math.max(20,trackBottom-trackTop);
