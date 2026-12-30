@@ -13,8 +13,15 @@ public class ClientEvents {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         while (ClientSetup.OPEN_MENU.consumeClick()) {
-            if (mc.screen instanceof HelperScreen) mc.setScreen(null);
-            else if (mc.screen == null) mc.setScreen(new HelperScreen());
+            if (mc.screen instanceof HelperScreen) {
+                mc.setScreen(null);
+                Panel3DRenderer.setLocalOpen(false);
+                ru.minecrafthelper.HelperNetwork.setPanelOpen(false);
+            } else if (mc.screen == null) {
+                mc.setScreen(new HelperScreen());
+                Panel3DRenderer.setLocalOpen(true);
+                ru.minecrafthelper.HelperNetwork.setPanelOpen(true);
+            }
         }
     }
 }

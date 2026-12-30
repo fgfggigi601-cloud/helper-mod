@@ -5,8 +5,8 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 group = 'ru.minecrafthelper'
-version = '1.2.6'
-base { archivesName = 'minecrafthelper-1.2.6' }
+version = '1.3.0'
+base { archivesName = 'minecrafthelper-1.3.0-3d'  }
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 minecraft {

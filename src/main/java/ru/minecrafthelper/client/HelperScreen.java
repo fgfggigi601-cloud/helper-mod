@@ -42,7 +42,7 @@ public class HelperScreen extends Screen {
     private static final int PANEL_W=390, PANEL_H=340;
     public HelperScreen(){super(Component.literal("Minecraft Helper"));}
     private void saveState(){savedTab=tab;savedPage=page;savedPendingId=pendingId;savedPendingName=pendingName;savedPendingType=pendingType;}
-    @Override public void onClose(){saveState();super.onClose();}
+    @Override public void onClose(){saveState();Panel3DRenderer.setLocalOpen(false);HelperNetwork.setPanelOpen(false);super.onClose();}
     @Override protected void init(){rebuild();}
     private int panelW(){return Math.min(PANEL_W, Math.max(300, width-16));}
     private int panelH(){return Math.min(PANEL_H, Math.max(260, height-16));}

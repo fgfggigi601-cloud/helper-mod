@@ -24,9 +24,40 @@ public final class HelperNetwork {
         CHANNEL.messageBuilder(LocateStructure.class,0,NetworkDirection.PLAY_TO_SERVER).encoder(LocateStructure::encode).decoder(LocateStructure::new).consumerMainThread((msg,ctx) -> msg.handle(ctx)).add();
         CHANNEL.messageBuilder(StructureResult.class,1,NetworkDirection.PLAY_TO_CLIENT).encoder(StructureResult::encode).decoder(StructureResult::new).consumerMainThread((msg,ctx) -> msg.handle(ctx)).add();
         CHANNEL.messageBuilder(ReturnToDeath.class,2,NetworkDirection.PLAY_TO_SERVER).encoder(ReturnToDeath::encode).decoder(ReturnToDeath::new).consumerMainThread((msg,ctx) -> msg.handle(ctx)).add();
+        CHANNEL.messageBuilder(TogglePanel.class,3,NetworkDirection.PLAY_TO_SERVER).encoder(TogglePanel::encode).decoder(TogglePanel::new).consumerMainThread((msg,ctx) -> msg.handle(ctx)).add();
+        CHANNEL.messageBuilder(PanelState.class,4,NetworkDirection.PLAY_TO_CLIENT).encoder(PanelState::encode).decoder(PanelState::new).consumerMainThread((msg,ctx) -> msg.handle(ctx)).add();
     }
     public static void locateStructure(String id, String label) { CHANNEL.sendToServer(new LocateStructure(id,label)); }
     public static void returnToDeath() { CHANNEL.sendToServer(new ReturnToDeath()); }
+    public static void setPanelOpen(boolean open) { CHANNEL.sendToServer(new TogglePanel(open)); }
+
+    public static class TogglePanel {
+        private final boolean open;
+        public TogglePanel(boolean open) { this.open = open; }
+        public TogglePanel(FriendlyByteBuf b) { this.open = b.readBoolean(); }
+        public void encode(FriendlyByteBuf b) { b.writeBoolean(open); }
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> {
+                ServerPlayer player = ctx.get().getSender();
+                if (player == null) return;
+                player.getPersistentData().putBoolean("MinecraftHelperPanelOpen", open);
+                CHANNEL.send(PacketDistributor.ALL.noArg(), new PanelState(player.getUUID(), open));
+            });
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    public static class PanelState {
+        private final java.util.UUID playerId;
+        private final boolean open;
+        public PanelState(java.util.UUID playerId, boolean open) { this.playerId = playerId; this.open = open; }
+        public PanelState(FriendlyByteBuf b) { this.playerId = b.readUUID(); this.open = b.readBoolean(); }
+        public void encode(FriendlyByteBuf b) { b.writeUUID(playerId); b.writeBoolean(open); }
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> ru.minecrafthelper.client.ClientPacketHandler.panelState(playerId, open));
+            ctx.get().setPacketHandled(true);
+        }
+    }
 
     public static class ReturnToDeath {
         public ReturnToDeath() {}

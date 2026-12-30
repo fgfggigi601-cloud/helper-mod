@@ -5,6 +5,9 @@ import net.minecraft.network.chat.Component;
 
 public final class ClientPacketHandler {
     private ClientPacketHandler() {}
+    public static void panelState(java.util.UUID playerId, boolean open) {
+        Panel3DRenderer.setRemoteOpen(playerId, open);
+    }
     public static void structureResult(String label,String dimension,boolean found,int x,int y,int z){
         Minecraft mc=Minecraft.getInstance();if(mc.player==null)return;
         if(found){
