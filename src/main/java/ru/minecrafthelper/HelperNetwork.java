@@ -64,7 +64,7 @@ public final class HelperNetwork {
             if (holder.isEmpty()) { sendResult(player,label,false,0,0,0); return; }
             var origin = player.blockPosition();
             var found = level.getChunkSource().getGenerator().findNearestMapStructure(level,
-                    net.minecraft.core.HolderSet.direct(holder.get()), origin, 100, false);
+                    net.minecraft.core.HolderSet.direct(holder.get()), origin, 100, true);
             if (found != null) {
                 var pos=found.getFirst();
                 int targetY=pos.getY();

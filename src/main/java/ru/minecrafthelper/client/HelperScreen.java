@@ -14,7 +14,8 @@ public class HelperScreen extends Screen {
     private String tab=savedTab, page=savedPage;
     private String pendingId=savedPendingId, pendingName=savedPendingName, pendingType=savedPendingType;
     private boolean paletteOpen=false;
-    private int scrollOffset=0, listSize=0;
+    private double scrollPosition=0.0, scrollTarget=0.0;
+    private int listSize=0;
     private static final int PANEL_W=390, PANEL_H=340;
     public HelperScreen(){super(Component.literal("Minecraft Helper"));}
     private void saveState(){savedTab=tab;savedPage=page;savedPendingId=pendingId;savedPendingName=pendingName;savedPendingType=pendingType;}
@@ -62,9 +63,10 @@ public class HelperScreen extends Screen {
                     names=new String[]{"Уголь","Железо","Золото","Медь","Лазурит","Редстоун","Алмазы","Изумруды"};
                     ids=new String[]{"coal","iron","gold","copper","lapis","redstone","diamond","emerald"};
                 }
-                listSize=ids.length; int visible=Math.max(1,(ph-145)/25); scrollOffset=Math.max(0,Math.min(scrollOffset,Math.max(0,listSize-visible)));
-                for(int i=scrollOffset;i<Math.min(ids.length,scrollOffset+visible);i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
-                    addAction(label,l+Math.max(20,(pw-300)/2),y+(i-scrollOffset)*25,Math.min(300,pw-40),22,()->choose(id,name,"ore"),id.equals(pendingId));}
+                listSize=ids.length; int visible=Math.max(1,(ph-125)/25); scrollTarget=Math.max(0,Math.min(scrollTarget,Math.max(0,listSize-visible)));
+                int first=(int)Math.floor(scrollPosition);
+                for(int i=first;i<Math.min(ids.length,first+visible+1);i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
+                    addAction(label,l+Math.max(20,(pw-300)/2),y+(int)Math.round((i-scrollPosition)*25.0),Math.min(300,pw-40),22,()->choose(id,name,"ore"),id.equals(pendingId));}
                 addAction("Остановить поиск руд",l+Math.max(20,(pw-300)/2),t+ph-31,Math.min(300,pw-40),21,()->{OreScanner.stop();pendingId="";rebuild();},false);
             } else if(page.equals("structures")){
                 String dim=minecraft.level==null?"minecraft:overworld":minecraft.level.dimension().location().toString();
@@ -72,9 +74,10 @@ public class HelperScreen extends Screen {
                 if(dim.equals("minecraft:the_nether")){names=new String[]{"Бастион","Крепость Нижнего мира"};ids=new String[]{"minecraft:bastion_remnant","minecraft:fortress"};}
                 else if(dim.equals("minecraft:the_end")){names=new String[]{"Город Края"};ids=new String[]{"minecraft:end_city"};}
                 else {names=new String[]{"Деревня","Крепость","Древний город","Лесной особняк","Храм пустыни","Храм джунглей","Океанический монумент","Разрушенный портал"};ids=new String[]{"minecraft:village_plains","minecraft:stronghold","minecraft:ancient_city","minecraft:mansion","minecraft:desert_pyramid","minecraft:jungle_pyramid","minecraft:ocean_monument","minecraft:ruined_portal"};}
-                listSize=ids.length; int visible=Math.max(1,(ph-145)/25); scrollOffset=Math.max(0,Math.min(scrollOffset,Math.max(0,listSize-visible)));
-                for(int i=scrollOffset;i<Math.min(ids.length,scrollOffset+visible);i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
-                    addAction(label,l+Math.max(20,(pw-300)/2),y+(i-scrollOffset)*25,Math.min(300,pw-40),22,()->choose(id,name,"structure"),id.equals(pendingId));}
+                listSize=ids.length; int visible=Math.max(1,(ph-125)/25); scrollTarget=Math.max(0,Math.min(scrollTarget,Math.max(0,listSize-visible)));
+                int first=(int)Math.floor(scrollPosition);
+                for(int i=first;i<Math.min(ids.length,first+visible+1);i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
+                    addAction(label,l+Math.max(20,(pw-300)/2),y+(int)Math.round((i-scrollPosition)*25.0),Math.min(300,pw-40),22,()->choose(id,name,"structure"),id.equals(pendingId));}
                 addAction("Остановить навигацию",l+Math.max(20,(pw-300)/2),t+ph-31,Math.min(300,pw-40),21,()->{StructureTracker.clear();pendingId="";rebuild();},false);
             }
         } else {
@@ -90,18 +93,39 @@ public class HelperScreen extends Screen {
         }
     }
     @Override public boolean mouseScrolled(double mx,double my,double delta){
-        if(tab.equals("Поиск")&&(page.equals("ores")||page.equals("structures"))&&listSize>0){
-            int visible=Math.max(1,(panelH()-145)/25); int max=Math.max(0,listSize-visible);
-            int next=Math.max(0,Math.min(max,scrollOffset-(int)Math.signum(delta)));
-            if(next!=scrollOffset){scrollOffset=next;rebuild();} return true;
+        int l=left(),t=top(),ph=panelH(),pw=panelW();
+        if(tab.equals("Поиск")&&(page.equals("ores")||page.equals("structures"))&&listSize>0
+                &&mx>=l+8&&mx<=l+pw-8&&my>=t+58&&my<=t+ph-42){
+            int visible=Math.max(1,(ph-125)/25); int max=Math.max(0,listSize-visible);
+            scrollTarget=Math.max(0,Math.min(max,scrollTarget-Math.signum(delta)));
+            return true;
         }
         return super.mouseScrolled(mx,my,delta);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
+        if(tab.equals("Поиск")&&(page.equals("ores")||page.equals("structures"))){
+            double difference=scrollTarget-scrollPosition;
+            if(Math.abs(difference)>0.001){
+                scrollPosition+=difference*Math.min(1.0,Math.max(0.18,pt*0.35+0.18));
+                if(Math.abs(scrollTarget-scrollPosition)<0.015)scrollPosition=scrollTarget;
+                rebuild();
+            }
+        }
         int l=left(),t=top(),pw=panelW(),ph=panelH();g.fill(l,t,l+pw,t+ph,0xC91A1A22);
         g.fill(l,t,l+pw,t+2,HelperColors.color());g.fill(l,t+ph-2,l+pw,t+ph,HelperColors.color());g.fill(l,t,l+2,t+ph,HelperColors.color());g.fill(l+pw-2,t,l+pw,t+ph,HelperColors.color());
         g.drawCenteredString(font,"Minecraft Helper",width/2,t+39,HelperColors.color());
+        g.enableScissor(l+4,t+58,l+pw-4,t+ph-5);
         super.render(g,mx,my,pt);
+        g.disableScissor();
+        if((page.equals("ores")||page.equals("structures"))&&listSize>Math.max(1,(ph-125)/25)){
+            int trackX=l+pw-13,trackTop=t+66,trackBottom=t+ph-52,trackH=Math.max(20,trackBottom-trackTop);
+            g.fill(trackX,trackTop,trackX+3,trackBottom,0x665E6872);
+            int visible=Math.max(1,(ph-125)/25),max=Math.max(1,listSize-visible);
+            int thumbH=Math.max(13,trackH*visible/listSize);
+            int thumbY=trackTop+(int)Math.round((trackH-thumbH)*scrollPosition/max);
+            g.fill(trackX-1,thumbY,trackX+4,thumbY+thumbH,HelperColors.color());
+            g.drawCenteredString(font,"⌄",trackX-5,trackBottom+1,HelperColors.color());
+        }
     }
     @Override public boolean isPauseScreen(){return false;}
 
