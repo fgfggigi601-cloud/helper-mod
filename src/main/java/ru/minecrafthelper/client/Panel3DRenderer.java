@@ -97,7 +97,7 @@ public final class Panel3DRenderer {
         pose.pushPose();
         pose.translate(0.08, 0.79, -0.055);
         pose.scale(0.0105F, -0.0105F, 0.0105F);
-        var textType = RenderType.text(mc.font.font);
+        var textType = RenderType.textBackground();
         mc.font.drawInBatch("Minecraft Helper", 0, 0, HelperColors.color(), false,
                 pose.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, 15728880);
         if (details) {
