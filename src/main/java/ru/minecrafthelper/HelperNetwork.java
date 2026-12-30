@@ -83,9 +83,21 @@ public final class HelperNetwork {
                         if (!duplicate) candidates.add(cp);
                     }
                 }
-                candidates.sort(Comparator.comparingDouble(cp -> cp.distSqr(origin)));
+                // A village within 30 horizontal blocks is temporarily ineligible.
+                // Filter it BEFORE ranking, so it can never become the selected target.
+                candidates.removeIf(cp -> {
+                    double dx = cp.getX() + 0.5 - player.getX();
+                    double dz = cp.getZ() + 0.5 - player.getZ();
+                    return dx * dx + dz * dz <= 900.0;
+                });
+                candidates.sort(Comparator.comparingDouble(cp -> {
+                    double dx = cp.getX() + 0.5 - player.getX();
+                    double dz = cp.getZ() + 0.5 - player.getZ();
+                    return dx * dx + dz * dz;
+                }));
                 if (candidates.isEmpty()) { sendResult(player,label,false,0,0,0); return; }
                 int count = Math.min(2,candidates.size());
+                // Toggle only across the two currently nearest eligible villages.
                 int previous = data.getInt("MinecraftHelperVillageChoice");
                 int next = count == 1 ? 0 : (previous + 1) % count;
                 data.putInt("MinecraftHelperVillageChoice", next);
