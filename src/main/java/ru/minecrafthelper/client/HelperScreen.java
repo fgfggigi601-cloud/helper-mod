@@ -14,6 +14,7 @@ public class HelperScreen extends Screen {
     private String tab=savedTab, page=savedPage;
     private String pendingId=savedPendingId, pendingName=savedPendingName, pendingType=savedPendingType;
     private boolean paletteOpen=false;
+    private int scrollOffset=0, listSize=0;
     private static final int PANEL_W=390, PANEL_H=340;
     public HelperScreen(){super(Component.literal("Minecraft Helper"));}
     private void saveState(){savedTab=tab;savedPage=page;savedPendingId=pendingId;savedPendingName=pendingName;savedPendingType=pendingType;}
@@ -39,7 +40,7 @@ public class HelperScreen extends Screen {
         addRenderableWidget(new TranslucentButton(x,y,w,h,Component.literal(text),b->action.run(),selected));
     }
     private void rebuild(){
-        clearWidgets(); int l=left(),t=top(); int pw=panelW(), ph=panelH();
+        clearWidgets(); listSize=0; int l=left(),t=top(); int pw=panelW(), ph=panelH();
         addAction("✕",l+8,t+8,25,20,this::onClose,false);
         addAction("← Назад",l+38,t+8,78,20,this::back,false);
         addAction("Поиск",l+125,t+8,110,20,()->{tab="Поиск";page="root";pendingId="";rebuild();},tab.equals("Поиск"));
@@ -61,8 +62,9 @@ public class HelperScreen extends Screen {
                     names=new String[]{"Уголь","Железо","Золото","Медь","Лазурит","Редстоун","Алмазы","Изумруды"};
                     ids=new String[]{"coal","iron","gold","copper","lapis","redstone","diamond","emerald"};
                 }
-                for(int i=0;i<ids.length;i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
-                    addAction(label,l+Math.max(20,(pw-300)/2),y+i*25,Math.min(300,pw-40),22,()->choose(id,name,"ore"),id.equals(pendingId));}
+                listSize=ids.length; int visible=Math.max(1,(ph-145)/25); scrollOffset=Math.max(0,Math.min(scrollOffset,Math.max(0,listSize-visible)));
+                for(int i=scrollOffset;i<Math.min(ids.length,scrollOffset+visible);i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
+                    addAction(label,l+Math.max(20,(pw-300)/2),y+(i-scrollOffset)*25,Math.min(300,pw-40),22,()->choose(id,name,"ore"),id.equals(pendingId));}
                 addAction("Остановить поиск руд",l+Math.max(20,(pw-300)/2),t+ph-31,Math.min(300,pw-40),21,()->{OreScanner.stop();pendingId="";rebuild();},false);
             } else if(page.equals("structures")){
                 String dim=minecraft.level==null?"minecraft:overworld":minecraft.level.dimension().location().toString();
@@ -70,8 +72,9 @@ public class HelperScreen extends Screen {
                 if(dim.equals("minecraft:the_nether")){names=new String[]{"Бастион","Крепость Нижнего мира"};ids=new String[]{"minecraft:bastion_remnant","minecraft:fortress"};}
                 else if(dim.equals("minecraft:the_end")){names=new String[]{"Город Края"};ids=new String[]{"minecraft:end_city"};}
                 else {names=new String[]{"Деревня","Крепость","Древний город","Лесной особняк","Храм пустыни","Храм джунглей","Океанический монумент","Разрушенный портал"};ids=new String[]{"minecraft:village_plains","minecraft:stronghold","minecraft:ancient_city","minecraft:mansion","minecraft:desert_pyramid","minecraft:jungle_pyramid","minecraft:ocean_monument","minecraft:ruined_portal"};}
-                for(int i=0;i<ids.length;i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
-                    addAction(label,l+Math.max(20,(pw-300)/2),y+i*25,Math.min(300,pw-40),22,()->choose(id,name,"structure"),id.equals(pendingId));}
+                listSize=ids.length; int visible=Math.max(1,(ph-145)/25); scrollOffset=Math.max(0,Math.min(scrollOffset,Math.max(0,listSize-visible)));
+                for(int i=scrollOffset;i<Math.min(ids.length,scrollOffset+visible);i++){final String id=ids[i],name=names[i];String label=id.equals(pendingId)?"Продолжить? — "+name:name;
+                    addAction(label,l+Math.max(20,(pw-300)/2),y+(i-scrollOffset)*25,Math.min(300,pw-40),22,()->choose(id,name,"structure"),id.equals(pendingId));}
                 addAction("Остановить навигацию",l+Math.max(20,(pw-300)/2),t+ph-31,Math.min(300,pw-40),21,()->{StructureTracker.clear();pendingId="";rebuild();},false);
             }
         } else {
@@ -85,6 +88,14 @@ public class HelperScreen extends Screen {
                 addRenderableWidget(new TranslucentButton(px+col*48,py+row*25,42,22,Component.literal("■").withStyle(st->st.withColor(HelperColors.colorAt(index))),b->{HelperColors.select(index);paletteOpen=false;rebuild();},HelperColors.name().equals(swatches[i])));
             }
         }
+    }
+    @Override public boolean mouseScrolled(double mx,double my,double delta){
+        if(tab.equals("Поиск")&&(page.equals("ores")||page.equals("structures"))&&listSize>0){
+            int visible=Math.max(1,(panelH()-145)/25); int max=Math.max(0,listSize-visible);
+            int next=Math.max(0,Math.min(max,scrollOffset-(int)Math.signum(delta)));
+            if(next!=scrollOffset){scrollOffset=next;rebuild();} return true;
+        }
+        return super.mouseScrolled(mx,my,delta);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         int l=left(),t=top(),pw=panelW(),ph=panelH();g.fill(l,t,l+pw,t+ph,0xC91A1A22);

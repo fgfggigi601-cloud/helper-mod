@@ -67,7 +67,14 @@ public final class HelperNetwork {
                     net.minecraft.core.HolderSet.direct(holder.get()), origin, 100, false);
             if (found != null) {
                 var pos=found.getFirst();
-                sendResult(player,label,true,pos.getX(),pos.getY(),pos.getZ());
+                int targetY=pos.getY();
+                // Surface structures use the generated surface height, not the structure start's underground anchor.
+                boolean underground=structureId.equals("minecraft:stronghold") || structureId.equals("minecraft:ancient_city");
+                if(!underground){
+                    int surface=level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG,pos.getX(),pos.getZ());
+                    if(surface>level.getMinBuildHeight()) targetY=surface;
+                }
+                sendResult(player,label,true,pos.getX(),targetY,pos.getZ());
             } else sendResult(player,label,false,0,0,0);
         });ctx.get().setPacketHandled(true);}
         private static void sendResult(ServerPlayer p,String l,boolean f,int x,int y,int z){
