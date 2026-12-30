@@ -20,21 +20,20 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid="minecrafthelper",value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class StructureTracker {
     private static BlockPos target; private static String label="",dimension="",status="";
-    private static boolean searchingNextVillage=false;
     private StructureTracker(){}
     public static boolean isSameTargetNear(String name){
         Minecraft mc=Minecraft.getInstance();
         return target!=null&&label.equals(name)&&mc.player!=null&&mc.level!=null&&mc.level.dimension().location().toString().equals(dimension)
                 &&mc.player.distanceToSqr(target.getX()+0.5,target.getY()+0.5,target.getZ()+0.5)<=900.0;
     }
-    public static void setTarget(String name,String dim,int x,int y,int z){label=name;dimension=dim;target=new BlockPos(x,y,z);status="Цель найдена";searchingNextVillage=false;}
+    public static void setTarget(String name,String dim,int x,int y,int z){label=name;dimension=dim;target=new BlockPos(x,y,z);status="Цель найдена";}
     /** Sets a saved player marker as the active navigation target. */
     public static void setMarkerTarget(String name,String dim,int x,int y,int z){
         label=(name==null||name.isBlank())?"Метка":name;
-        dimension=dim;target=new BlockPos(x,y,z);status="Метка выбрана";searchingNextVillage=false;
+        dimension=dim;target=new BlockPos(x,y,z);status="Метка выбрана";
     }
-    public static void notFound(String name){target=null;label=name;status="Не найдено";searchingNextVillage=false;}
-    public static void clear(){target=null;status="Навигация остановлена";searchingNextVillage=false;}
+    public static void notFound(String name){target=null;label=name;status="Не найдено";}
+    public static void clear(){target=null;status="Навигация остановлена";}
     public static boolean active(){return target!=null;}
     public static String status(){return status;}
     @SubscribeEvent public static void onClientTick(TickEvent.ClientTickEvent event){
@@ -43,16 +42,10 @@ public final class StructureTracker {
         if(mc.player==null||mc.level==null||!mc.level.dimension().location().toString().equals(dimension))return;
         double dx=mc.player.getX()-(target.getX()+0.5),dz=mc.player.getZ()-(target.getZ()+0.5);
         double horizontalDistanceSquared=dx*dx+dz*dz;
-        // Villages are chained: when the player gets within 30 blocks, request the next one.
-        // Other structures keep the existing close-arrival stop behavior.
-        if(label.equals("Деревня") && horizontalDistanceSquared<=900.0 && !searchingNextVillage){
-            searchingNextVillage=true;
-            target=null;
-            status="Ищу следующую деревню";
-            ru.minecrafthelper.HelperNetwork.locateStructure("minecraft:village_plains","Деревня");
-        } else if(!label.equals("Деревня") && horizontalDistanceSquared<=4.0){
-            clear();
-        }
+        // A village target is a single destination. Stop its guidance inside 30 blocks;
+        // the next manual search chooses between the two nearest village candidates.
+        double arrivalRadius = label.equals("Деревня") ? 30.0 : 2.0;
+        if(horizontalDistanceSquared<=arrivalRadius*arrivalRadius) clear();
     }
     @SubscribeEvent public static void renderBeam(RenderLevelStageEvent event){
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||target==null)return;

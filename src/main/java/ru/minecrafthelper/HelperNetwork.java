@@ -10,6 +10,10 @@ import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 import java.util.Set;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.core.BlockPos;
 
 public final class HelperNetwork {
     private static final String VERSION = "2";
@@ -54,7 +58,7 @@ public final class HelperNetwork {
             }
             var data = player.getPersistentData();
             long now = player.level().getGameTime();
-            if (now - data.getLong("MinecraftHelperLastLocateTick") < 20) return;
+            if (now - data.getLong("MinecraftHelperLastLocateTick") < 5) return;
             data.putLong("MinecraftHelperLastLocateTick", now);
             var level = player.serverLevel();
             var key = new ResourceLocation(structureId);
@@ -63,10 +67,42 @@ public final class HelperNetwork {
             var holder = registry.getHolder(structureKey);
             if (holder.isEmpty()) { sendResult(player,label,false,0,0,0); return; }
             var origin = player.blockPosition();
-            var found = level.getChunkSource().getGenerator().findNearestMapStructure(level,
-                    net.minecraft.core.HolderSet.direct(holder.get()), origin, 100, true);
-            if (found != null) {
-                var pos=found.getFirst();
+            BlockPos pos;
+            if (structureId.equals("minecraft:village_plains")) {
+                // Sample nearby search origins, collect distinct candidates, then rank
+                // by actual distance from the player. Keep only the two closest.
+                List<BlockPos> candidates = new ArrayList<>();
+                int[][] offsets = {{0,0},{512,0},{-512,0},{0,512},{0,-512},{512,512},{512,-512},{-512,512},{-512,-512}};
+                for (int[] offset : offsets) {
+                    BlockPos sample = origin.offset(offset[0],0,offset[1]);
+                    var candidate = level.getChunkSource().getGenerator().findNearestMapStructure(level,
+                            net.minecraft.core.HolderSet.direct(holder.get()), sample, 100, false);
+                    if (candidate != null) {
+                        BlockPos cp = candidate.getFirst();
+                        boolean duplicate = candidates.stream().anyMatch(existing -> existing.distSqr(cp) < 64.0);
+                        if (!duplicate) candidates.add(cp);
+                    }
+                }
+                candidates.sort(Comparator.comparingDouble(cp -> cp.distSqr(origin)));
+                if (candidates.isEmpty()) { sendResult(player,label,false,0,0,0); return; }
+                int count = Math.min(2,candidates.size());
+                int previous = data.getInt("MinecraftHelperVillageChoice");
+                int next = count == 1 ? 0 : (previous + 1) % count;
+                data.putInt("MinecraftHelperVillageChoice", next);
+                pos = candidates.get(next);
+                data.putInt("MinecraftHelperVillageA_X", candidates.get(0).getX());
+                data.putInt("MinecraftHelperVillageA_Z", candidates.get(0).getZ());
+                if (count > 1) {
+                    data.putInt("MinecraftHelperVillageB_X", candidates.get(1).getX());
+                    data.putInt("MinecraftHelperVillageB_Z", candidates.get(1).getZ());
+                }
+            } else {
+                var found = level.getChunkSource().getGenerator().findNearestMapStructure(level,
+                        net.minecraft.core.HolderSet.direct(holder.get()), origin, 100, false);
+                if (found == null) { sendResult(player,label,false,0,0,0); return; }
+                pos = found.getFirst();
+            }
+            {
                 int targetY=pos.getY();
                 // Surface structures use the generated surface height, not the structure start's underground anchor.
                 boolean underground=structureId.equals("minecraft:stronghold") || structureId.equals("minecraft:ancient_city");
@@ -75,7 +111,7 @@ public final class HelperNetwork {
                     if(surface>level.getMinBuildHeight()) targetY=surface;
                 }
                 sendResult(player,label,true,pos.getX(),targetY,pos.getZ());
-            } else sendResult(player,label,false,0,0,0);
+            }
         });ctx.get().setPacketHandled(true);}
         private static void sendResult(ServerPlayer p,String l,boolean f,int x,int y,int z){
             CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),new StructureResult(l,p.level().dimension().location().toString(),f,x,y,z));
