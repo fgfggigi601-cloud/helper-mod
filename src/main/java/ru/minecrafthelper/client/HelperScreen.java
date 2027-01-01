@@ -249,9 +249,13 @@ public class HelperScreen extends Screen {
         // Draw the selected atlas cell once across the panel. Repeating a scaled
         // full cell in 64px chunks creates visible grid seams at every tile edge.
         // Keep the material subtle so it never washes out the controls.
-        g.setColor(1.0F,1.0F,1.0F,0.12F);
+        // Force alpha blending for the atlas layer. The panel fill beneath it
+        // stays almost fully transparent, while the theme material is only a faint overlay.
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F,1.0F,1.0F,0.08F);
         g.blit(THEME_TEXTURE,x+2,y+2,w-4,h-4,(float)u,(float)v,cellSize,cellSize,atlasSize,atlasSize);
-        g.setColor(1.0F,1.0F,1.0F,1.0F);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F,1.0F,1.0F,1.0F);
     }
 
     @Override public boolean isPauseScreen(){return false;}
