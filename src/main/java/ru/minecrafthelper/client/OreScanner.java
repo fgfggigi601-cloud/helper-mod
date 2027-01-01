@@ -14,23 +14,30 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Scans a large cube around the player, limited to already-loaded chunks. */
 @Mod.EventBusSubscriber(modid = "minecrafthelper", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class OreScanner {
     private static final int HORIZONTAL_RADIUS = 32;
     private static final int VERTICAL_RADIUS = 16;
-    private static final int MAX_MARKERS = 500;
+    // Keep enough nearby blocks to identify complete veins in the scan volume.
+    private static final int MAX_MARKERS = 12000;
     private static final List<BlockPos> FOUND = new ArrayList<>();
+    private static final List<List<BlockPos>> VEINS = new ArrayList<>();
     private static List<Block> targets = List.of();
     private static String targetName = "";
     private static int ticks;
     private OreScanner() {}
     public static void start(String name, Block... blocks) { targetName=name; targets=List.of(blocks); FOUND.clear(); ticks=0; scan(); }
-    public static void stop() { targets=List.of(); FOUND.clear(); targetName=""; }
+    public static void stop() { targets=List.of(); FOUND.clear(); VEINS.clear(); targetName=""; }
     public static boolean isActive() { return !targets.isEmpty(); }
     public static String getTargetName() { return targetName; }
     public static int getFoundCount() { return FOUND.size(); }
@@ -53,7 +60,37 @@ public final class OreScanner {
             }
         }
         next.sort(Comparator.comparingDouble(origin::distSqr));
-        FOUND.clear(); FOUND.addAll(next.subList(0,Math.min(MAX_MARKERS,next.size())));
+        FOUND.clear();
+        FOUND.addAll(next.subList(0,Math.min(MAX_MARKERS,next.size())));
+        rebuildVeins(mc);
+    }
+
+    /** Groups face-adjacent blocks of the same ore into connected veins. */
+    private static void rebuildVeins(Minecraft mc) {
+        VEINS.clear();
+        Map<BlockPos, Block> oreAt = new HashMap<>();
+        for (BlockPos pos : FOUND) oreAt.put(pos, mc.level.getBlockState(pos).getBlock());
+        Set<BlockPos> visited = new HashSet<>();
+        int[][] directions = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+        for (BlockPos start : FOUND) {
+            if (!visited.add(start)) continue;
+            Block ore = oreAt.get(start);
+            List<BlockPos> vein = new ArrayList<>();
+            ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+            queue.add(start);
+            while (!queue.isEmpty()) {
+                BlockPos current = queue.removeFirst();
+                vein.add(current);
+                for (int[] d : directions) {
+                    BlockPos neighbor = current.offset(d[0], d[1], d[2]);
+                    if (!visited.contains(neighbor) && ore == oreAt.get(neighbor)) {
+                        visited.add(neighbor);
+                        queue.addLast(neighbor);
+                    }
+                }
+            }
+            VEINS.add(vein);
+        }
     }
     @SubscribeEvent public static void renderMarkers(RenderLevelStageEvent event) {
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||FOUND.isEmpty())return;
@@ -66,7 +103,21 @@ public final class OreScanner {
         float r=HelperColors.red(),g=HelperColors.green(),b=HelperColors.blue();
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
-        for(BlockPos pos:FOUND) LevelRenderer.renderLineBox(pose,lines,new AABB(pos).inflate(0.015),r,g,b,1.0F);
+        // If any block in a vein is within three blocks of the player, fade the
+        // entire connected vein. Otherwise retain the normal strong outline.
+        for (List<BlockPos> vein : VEINS) {
+            boolean close = false;
+            for (BlockPos pos : vein) {
+                if (mc.player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= 9.0D) {
+                    close = true;
+                    break;
+                }
+            }
+            float alpha = close ? 0.18F : 1.0F;
+            for (BlockPos pos : vein) {
+                LevelRenderer.renderLineBox(pose,lines,new AABB(pos).inflate(0.015),r,g,b,alpha);
+            }
+        }
         buffers.endBatch(lineType);
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
