@@ -53,20 +53,13 @@ public final class HelperAppearance {
     public static void selectTemplate(int i){load();if(i>=0&&i<TEMPLATES.length){templateIndex=i;save();}}
     public static int fillColor(){
         load();
-        // In the Classic preset the selected palette color also tints the panel background.
-        // Keep alpha low enough for the world to remain visible behind the compact panel.
-        if (templateIndex == 0) {
-            int c = HelperColors.color();
-            int r = ((c >> 16) & 255) * 3 / 5;
-            int g = ((c >> 8) & 255) * 3 / 5;
-            int b = (c & 255) * 3 / 5;
-            return 0x88000000 | (r << 16) | (g << 8) | b;
-        }
+        // Background palette is independent from the button accent palette.
+        // Low alpha keeps the game world visible and lets controls stand out.
         switch(fillIndex){
-            case 1:return 0x781B2028; case 2:return 0x78252038;
-            case 3:return 0x78103040; case 4:return 0x781D3024;
-            case 5:return 0x78361822; case 6:return 0x78B9D5E8;
-            case 7:return 0x782C1D42; default:return 0x701A1A22;
+            case 1:return 0x501B2028; case 2:return 0x50252038;
+            case 3:return 0x50103040; case 4:return 0x501D3024;
+            case 5:return 0x50361822; case 6:return 0x50B9D5E8;
+            case 7:return 0x502C1D42; default:return 0x481A1A22;
         }
     }
     public static int templatePrimary(){
