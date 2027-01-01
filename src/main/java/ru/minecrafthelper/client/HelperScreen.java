@@ -205,7 +205,7 @@ public class HelperScreen extends Screen {
         g.pose().translate(width/2.0, height/2.0 + (1.0F-eased)*7.0F, 0.0);
         g.pose().scale(scale,scale,1.0F);
         g.pose().translate(-width/2.0, -height/2.0, 0.0);
-        g.fill(l,t,l+pw,t+ph,HelperAppearance.templateIndex()==0?HelperAppearance.fillColor():0x10101018);
+        g.fill(l,t,l+pw,t+ph,HelperAppearance.templateIndex()==0?HelperAppearance.fillColor():0x08101018);
         drawTemplate(g,l,t,pw,ph);
         drawFrame(g,l,t,pw,ph);
         g.drawCenteredString(font,"Minecraft Helper",width/2,t+39,HelperAppearance.templatePrimary());
@@ -249,7 +249,7 @@ public class HelperScreen extends Screen {
         // Draw the selected atlas cell once across the panel. Repeating a scaled
         // full cell in 64px chunks creates visible grid seams at every tile edge.
         // Keep the material subtle so it never washes out the controls.
-        g.setColor(1.0F,1.0F,1.0F,0.22F);
+        g.setColor(1.0F,1.0F,1.0F,0.12F);
         g.blit(THEME_TEXTURE,x+2,y+2,w-4,h-4,(float)u,(float)v,cellSize,cellSize,atlasSize,atlasSize);
         g.setColor(1.0F,1.0F,1.0F,1.0F);
     }
