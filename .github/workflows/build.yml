@@ -3,7 +3,7 @@ name: Build Minecraft Helper 1.2.3 CLEAN
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/theme-textures-fix" ]
 
 permissions:
   contents: read
