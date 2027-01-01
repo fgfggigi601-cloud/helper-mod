@@ -240,15 +240,16 @@ public class HelperScreen extends Screen {
 
     private void drawTemplate(GuiGraphics g,int x,int y,int w,int h){
         int theme=HelperAppearance.templateIndex();
-        if(theme<0||theme>8)return;
-        // Tile the material over the complete panel instead of stretching one small square.
-        int u=(theme%3)*32, v=(theme/3)*32;
+        // Classic uses the editable translucent fill only. Other themes use
+        // their own 64x64 cell from the supplied 3x3 material atlas.
+        if(theme<=0||theme>=9)return;
+        int u=(theme%3)*64, v=(theme/3)*64;
         g.setColor(1.0F,1.0F,1.0F,0.72F);
         for(int py=y+2;py<y+h-2;py+=64){
             for(int px=x+2;px<x+w-2;px+=64){
                 int tileW=Math.min(64,x+w-2-px);
                 int tileH=Math.min(64,y+h-2-py);
-                g.blit(THEME_TEXTURE,px,py,tileW,tileH,u,v,64,64,192,192);
+                g.blit(THEME_TEXTURE,px,py,u,v,tileW,tileH,192,192);
             }
         }
         g.setColor(1.0F,1.0F,1.0F,1.0F);
