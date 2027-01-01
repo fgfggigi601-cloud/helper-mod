@@ -198,7 +198,8 @@ public class HelperScreen extends Screen {
         g.pose().translate(width/2.0, height/2.0 + (1.0F-eased)*7.0F, 0.0);
         g.pose().scale(scale,scale,1.0F);
         g.pose().translate(-width/2.0, -height/2.0, 0.0);
-        g.fill(l,t,l+pw,t+ph,HelperAppearance.fillColor());\n        drawTemplate(g,l,t,pw,ph);
+        g.fill(l,t,l+pw,t+ph,HelperAppearance.fillColor());
+        drawTemplate(g,l,t,pw,ph);
         drawFrame(g,l,t,pw,ph);
         g.drawCenteredString(font,"Minecraft Helper",width/2,t+39,HelperColors.color());
         // Header controls are rendered outside the content scissor.
