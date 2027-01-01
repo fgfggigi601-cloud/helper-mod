@@ -205,7 +205,7 @@ public class HelperScreen extends Screen {
         g.pose().translate(width/2.0, height/2.0 + (1.0F-eased)*7.0F, 0.0);
         g.pose().scale(scale,scale,1.0F);
         g.pose().translate(-width/2.0, -height/2.0, 0.0);
-        g.fill(l,t,l+pw,t+ph,HelperAppearance.templateIndex()==0?HelperAppearance.fillColor():0x18101018);
+        g.fill(l,t,l+pw,t+ph,HelperAppearance.templateIndex()==0?HelperAppearance.fillColor():0x10101018);
         drawTemplate(g,l,t,pw,ph);
         drawFrame(g,l,t,pw,ph);
         g.drawCenteredString(font,"Minecraft Helper",width/2,t+39,HelperAppearance.templatePrimary());
@@ -246,14 +246,11 @@ public class HelperScreen extends Screen {
         // The uploaded 3x3 atlas is 1254x1254: each material cell is 418x418.
         final int atlasSize=1254, cellSize=418, tileSize=64;
         int u=(theme%3)*cellSize, v=(theme/3)*cellSize;
-        g.setColor(1.0F,1.0F,1.0F,0.72F);
-        for(int py=y+2;py<y+h-2;py+=tileSize){
-            for(int px=x+2;px<x+w-2;px+=tileSize){
-                int tileW=Math.min(tileSize,x+w-2-px);
-                int tileH=Math.min(tileSize,y+h-2-py);
-                g.blit(THEME_TEXTURE,px,py,tileW,tileH,(float)u,(float)v,cellSize,cellSize,atlasSize,atlasSize);
-            }
-        }
+        // Draw the selected atlas cell once across the panel. Repeating a scaled
+        // full cell in 64px chunks creates visible grid seams at every tile edge.
+        // Keep the material subtle so it never washes out the controls.
+        g.setColor(1.0F,1.0F,1.0F,0.22F);
+        g.blit(THEME_TEXTURE,x+2,y+2,w-4,h-4,(float)u,(float)v,cellSize,cellSize,atlasSize,atlasSize);
         g.setColor(1.0F,1.0F,1.0F,1.0F);
     }
 
@@ -275,7 +272,7 @@ public class HelperScreen extends Screen {
                 g.drawCenteredString(Minecraft.getInstance().font,getMessage(),getX()+width/2,getY()+(height-8)/2,0xFF85898E);
                 return;
             }
-            int bg=selected?((accent&0x00FFFFFF)|0xD0000000):(isHoveredOrFocused()?0xD02F4652:0xB8202730);
+            int bg=selected?((accent&0x00FFFFFF)|0xE8000000):(isHoveredOrFocused()?0xE82F4652:0xE0202730);
             g.fill(getX(),getY(),getX()+width,getY()+height,bg);
             int c=selected?accent:0xFFFFFFFF;
             if(isHoveredOrFocused()||selected){g.fill(getX(),getY(),getX()+width,getY()+1,accent);g.fill(getX(),getY()+height-1,getX()+width,getY()+height,accent);}
