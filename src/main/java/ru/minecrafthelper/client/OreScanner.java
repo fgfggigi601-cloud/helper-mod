@@ -100,7 +100,8 @@ public final class OreScanner {
         var buffers=mc.renderBuffers().bufferSource();
         var lineType=HelperRenderTypes.linesNoDepth();
         VertexConsumer lines=buffers.getBuffer(lineType);
-        float r=HelperColors.red(),g=HelperColors.green(),b=HelperColors.blue();
+        int themeColor=HelperAppearance.templatePrimary();
+        float r=((themeColor>>16)&255)/255.0F,g=((themeColor>>8)&255)/255.0F,b=(themeColor&255)/255.0F;
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
         // Focus mode: as soon as the player is within three blocks of a vein,
