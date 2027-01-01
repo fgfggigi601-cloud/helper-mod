@@ -79,16 +79,16 @@ public final class Panel3DRenderer {
 
         out.vertex(last.pose(), -halfWidth, 0.0F, 0.0F).color(255,255,255,255)
                 .uv(0.0F,1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0x00F000F0)
-                .normal(last,0.0F,1.0F,0.0F).endVertex();
+                .normal(last.normal(),0.0F,1.0F,0.0F).endVertex();
         out.vertex(last.pose(), halfWidth, 0.0F, 0.0F).color(255,255,255,255)
                 .uv(1.0F,1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0x00F000F0)
-                .normal(last,0.0F,1.0F,0.0F).endVertex();
+                .normal(last.normal(),0.0F,1.0F,0.0F).endVertex();
         out.vertex(last.pose(), halfWidth, height, 0.0F).color(255,255,255,255)
                 .uv(1.0F,0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0x00F000F0)
-                .normal(last,0.0F,1.0F,0.0F).endVertex();
+                .normal(last.normal(),0.0F,1.0F,0.0F).endVertex();
         out.vertex(last.pose(), -halfWidth, height, 0.0F).color(255,255,255,255)
                 .uv(0.0F,0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0x00F000F0)
-                .normal(last,0.0F,1.0F,0.0F).endVertex();
+                .normal(last.normal(),0.0F,1.0F,0.0F).endVertex();
 
         pose.popPose();
     }
