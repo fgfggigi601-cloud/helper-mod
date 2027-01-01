@@ -1,14 +1,30 @@
 package ru.minecrafthelper.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Keeps the smooth first-person camera tilt without drawing the obsolete floating frame. */
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** First-person camera easing plus the Helper logo above players with the menu open. */
 @Mod.EventBusSubscriber(modid = "minecrafthelper", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class Panel3DRenderer {
+    private static final ResourceLocation LOGO =
+            new ResourceLocation("minecrafthelper", "textures/gui/helper_logo.png");
+    private static final Map<UUID, Boolean> REMOTE_OPEN = new ConcurrentHashMap<>();
     private static boolean localOpen;
     private static float cameraPitchOffset;
 
@@ -17,7 +33,6 @@ public final class Panel3DRenderer {
     public static boolean isOpen() { return localOpen; }
     public static void setLocalOpen(boolean open) { localOpen = open; }
 
-    /** Smoothly lowers the view while the helper screen is open and restores it on close. */
     @SubscribeEvent
     public static void smoothCameraTilt(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
@@ -28,13 +43,53 @@ public final class Panel3DRenderer {
 
     @SubscribeEvent
     public static void applyCameraTilt(ViewportEvent.ComputeCameraAngles event) {
-        if (net.minecraft.client.Minecraft.getInstance().options.getCameraType().isFirstPerson()
-                && (localOpen || cameraPitchOffset > 0.01F)) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.getCameraType().isFirstPerson() && (localOpen || cameraPitchOffset > 0.01F)) {
             event.setPitch(event.getPitch() + cameraPitchOffset);
         }
     }
 
-    // Kept as a compatibility hook for the existing packet handler. Third-person
-    // panels are intentionally disabled: Helper is a first-person-only interface.
-    public static void setRemoteOpen(java.util.UUID id, boolean open) { }
+    /** Other clients receive this state through the existing PanelState packet. */
+    public static void setRemoteOpen(UUID id, boolean open) {
+        if (open) REMOTE_OPEN.put(id, true);
+        else REMOTE_OPEN.remove(id);
+    }
+
+    @SubscribeEvent
+    public static void renderLogoAbovePlayer(RenderPlayerEvent.Post event) {
+        Player player = event.getEntity();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+
+        boolean shouldShow = player == mc.player
+                ? localOpen
+                : REMOTE_OPEN.getOrDefault(player.getUUID(), false);
+        if (!shouldShow) return;
+
+        PoseStack pose = event.getPoseStack();
+        pose.pushPose();
+        pose.translate(0.0D, player.getBbHeight() + 0.42D, 0.0D);
+        pose.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
+
+        float halfWidth = 0.38F;
+        float height = 0.38F;
+        MultiBufferSource buffers = event.getMultiBufferSource();
+        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(LOGO));
+        PoseStack.Pose last = pose.last();
+
+        out.vertex(last.pose(), -halfWidth, 0.0F, 0.0F).color(255,255,255,255)
+                .uv(0.0F,1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0x00F000F0)
+                .normal(last,0.0F,1.0F,0.0F).endVertex();
+        out.vertex(last.pose(), halfWidth, 0.0F, 0.0F).color(255,255,255,255)
+                .uv(1.0F,1.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0x00F000F0)
+                .normal(last,0.0F,1.0F,0.0F).endVertex();
+        out.vertex(last.pose(), halfWidth, height, 0.0F).color(255,255,255,255)
+                .uv(1.0F,0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0x00F000F0)
+                .normal(last,0.0F,1.0F,0.0F).endVertex();
+        out.vertex(last.pose(), -halfWidth, height, 0.0F).color(255,255,255,255)
+                .uv(0.0F,0.0F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0x00F000F0)
+                .normal(last,0.0F,1.0F,0.0F).endVertex();
+
+        pose.popPose();
+    }
 }
