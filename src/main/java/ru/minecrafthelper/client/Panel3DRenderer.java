@@ -51,15 +51,28 @@ public final class Panel3DRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
         if (!localOpen || mc.player == null || mc.level == null) return;
-        var camera = event.getCamera();
-        var cameraPos = camera.getPosition();
+        var cameraPos = event.getCamera().getPosition();
+
+        // Anchor the panel to the FRONT of the player's body instead of the
+        // world origin. The previous transform cancelled its camera translation.
+        var player = mc.player;
+        float bodyYaw = player.yBodyRot;
+        double yawRad = Math.toRadians(bodyYaw);
+        double forwardX = -Math.sin(yawRad);
+        double forwardZ = Math.cos(yawRad);
+        double panelDistance = 0.72D;
+        double panelX = player.getX() + forwardX * panelDistance;
+        double panelY = player.getY() + 1.02D;
+        double panelZ = player.getZ() + forwardZ * panelDistance;
+
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         pose.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-        pose.translate(cameraPos.x, cameraPos.y, cameraPos.z);
-        pose.mulPose(camera.rotation());
-        pose.translate(-0.68, -0.48, -1.65);
-        drawPanel(pose, true);
+        pose.translate(panelX, panelY, panelZ);
+        // The panel's front faces back toward the player.
+        pose.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
+        pose.scale(0.78F, 0.78F, 0.78F);
+        drawPanel(pose, true, 1.20D, 0.78D);
         pose.popPose();
     }
 
@@ -77,27 +90,26 @@ public final class Panel3DRenderer {
         pose.mulPose(Axis.XP.rotationDegrees(-18.0F));
         pose.mulPose(Axis.ZP.rotationDegrees(-12.0F));
         pose.translate(-0.27, -0.19, -0.035);
-        drawPanel(pose, false);
+        drawPanel(pose, false, 0.54D, 0.38D);
         pose.popPose();
     }
 
-    private static void drawPanel(PoseStack pose, boolean details) {
+    private static void drawPanel(PoseStack pose, boolean details, double width, double height) {
         Minecraft mc = Minecraft.getInstance();
         var buffers = mc.renderBuffers().bufferSource();
         RenderType linesType = RenderType.lines();
         VertexConsumer lines = buffers.getBuffer(linesType);
         float r = HelperColors.red(), g = HelperColors.green(), b = HelperColors.blue();
-        LevelRenderer.renderLineBox(pose, lines, new AABB(0, 0, -0.035, 1.36, 0.92, 0.035), r, g, b, 0.98F);
-        LevelRenderer.renderLineBox(pose, lines, new AABB(0.035, 0.035, -0.045, 1.325, 0.885, -0.045), r, g, b, 0.85F);
-        line(pose, lines, 0.06, 0.76, -0.05, 1.30, 0.76, -0.05, r, g, b);
-        line(pose, lines, 0.06, 0.63, -0.05, 1.30, 0.63, -0.05, r, g, b);
-        line(pose, lines, 0.06, 0.12, -0.05, 1.30, 0.12, -0.05, r, g, b);
+        LevelRenderer.renderLineBox(pose, lines, new AABB(0, 0, -0.035, width, height, 0.035), r, g, b, 0.98F);
+        LevelRenderer.renderLineBox(pose, lines, new AABB(0.025, 0.025, -0.045, width - 0.025, height - 0.025, -0.045), r, g, b, 0.85F);
+        line(pose, lines, 0.04, height * 0.78, -0.05, width - 0.04, height * 0.78, -0.05, r, g, b);
+        line(pose, lines, 0.04, height * 0.64, -0.05, width - 0.04, height * 0.64, -0.05, r, g, b);
+        line(pose, lines, 0.04, height * 0.12, -0.05, width - 0.04, height * 0.12, -0.05, r, g, b);
         buffers.endBatch(linesType);
 
         pose.pushPose();
-        pose.translate(0.08, 0.79, -0.055);
-        pose.scale(0.0105F, -0.0105F, 0.0105F);
-        var textType = RenderType.textBackground();
+        pose.translate(0.06, height * 0.82, -0.055);
+        pose.scale(details ? 0.0085F : 0.0045F, details ? -0.0085F : -0.0045F, 0.0085F);
         mc.font.drawInBatch("Minecraft Helper", 0, 0, HelperColors.color(), false,
                 pose.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, 15728880);
         if (details) {
@@ -111,7 +123,8 @@ public final class Panel3DRenderer {
             mc.font.drawInBatch("HELPER", 0, 20, HelperColors.color(), false,
                     pose.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, 15728880);
         }
-        buffers.endBatch(textType);
+        // drawInBatch selects the appropriate font render type itself.
+        buffers.endBatch();
         pose.popPose();
     }
 
