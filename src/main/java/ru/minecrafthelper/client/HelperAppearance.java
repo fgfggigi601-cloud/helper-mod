@@ -62,10 +62,10 @@ public final class HelperAppearance {
         load();
         // Alpha is intentionally low: the world must remain clearly visible behind the panel.
         switch(fillIndex){
-            case 1:return 0x481B2028; case 2:return 0x48252038;
-            case 3:return 0x48103040; case 4:return 0x481D3024;
-            case 5:return 0x48361822; case 6:return 0x48B9D5E8;
-            case 7:return 0x482C1D42; default:return 0x481A1A22;
+            case 1:return 0x301B2028; case 2:return 0x30252038;
+            case 3:return 0x30103040; case 4:return 0x301D3024;
+            case 5:return 0x30361822; case 6:return 0x30B9D5E8;
+            case 7:return 0x302C1D42; default:return 0x301A1A22;
         }
     }
     public static int templatePrimary(){
