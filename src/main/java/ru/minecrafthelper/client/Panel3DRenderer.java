@@ -51,28 +51,18 @@ public final class Panel3DRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
         if (!localOpen || mc.player == null || mc.level == null) return;
-        var cameraPos = event.getCamera().getPosition();
+        var camera = event.getCamera();
+        var cameraPos = camera.getPosition();
 
-        // Anchor the panel to the FRONT of the player's body instead of the
-        // world origin. The previous transform cancelled its camera translation.
-        var player = mc.player;
-        float bodyYaw = player.yBodyRot;
-        double yawRad = Math.toRadians(bodyYaw);
-        double forwardX = -Math.sin(yawRad);
-        double forwardZ = Math.cos(yawRad);
-        double panelDistance = 0.72D;
-        double panelX = player.getX() + forwardX * panelDistance;
-        double panelY = player.getY() + 1.02D;
-        double panelZ = player.getZ() + forwardZ * panelDistance;
-
+        // Camera-space placement: the panel stays centered in the first-person
+        // view and follows the camera rotation instead of the player's body yaw.
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         pose.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-        pose.translate(panelX, panelY, panelZ);
-        // The panel's front faces back toward the player.
-        pose.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
-        pose.scale(0.78F, 0.78F, 0.78F);
-        drawPanel(pose, true, 1.20D, 0.78D);
+        pose.translate(cameraPos.x, cameraPos.y, cameraPos.z);
+        pose.mulPose(camera.rotation());
+        pose.translate(-0.68D, -0.46D, -1.25D);
+        drawPanel(pose, true, 1.36D, 0.92D);
         pose.popPose();
     }
 
@@ -115,9 +105,11 @@ public final class Panel3DRenderer {
         if (details) {
             mc.font.drawInBatch("ПОИСК        ПОМОЩЬ", 0, 17, HelperColors.color(), false,
                     pose.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, 15728880);
-            mc.font.drawInBatch("3D-ПАНЕЛЬ", 0, 39, 0xFFEFEFEF, false,
+            mc.font.drawInBatch("Поиск руд", 0, 39, 0xFFEFEFEF, false,
                     pose.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, 15728880);
-            mc.font.drawInBatch("Управление: клавиша H", 0, 58, 0xFFB8C5C9, false,
+            mc.font.drawInBatch("Поиск структур", 0, 58, 0xFFEFEFEF, false,
+                    pose.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, 15728880);
+            mc.font.drawInBatch("Помощь", 0, 77, 0xFFB8C5C9, false,
                     pose.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, 15728880);
         } else {
             mc.font.drawInBatch("HELPER", 0, 20, HelperColors.color(), false,
