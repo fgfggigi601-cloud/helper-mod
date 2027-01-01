@@ -52,13 +52,15 @@ public final class Panel3DRenderer {
             value += (1.0F-value)*0.22F;
             LOGO_ALPHA.put(entry.getKey(), value);
         }
-        LOGO_ALPHA.entrySet().removeIf(entry -> {
-            if (REMOTE_OPEN.containsKey(entry.getKey())) return false;
-            float value = entry.getValue()*0.78F;
-            if (value < 0.015F) return true;
-            entry.setValue(value);
-            return false;
-        });
+        // ConcurrentHashMap entries are immutable snapshots: never call setValue().
+        // Fade disconnected players with an atomic map update instead.
+        for (UUID id : LOGO_ALPHA.keySet()) {
+            if (REMOTE_OPEN.containsKey(id)) continue;
+            LOGO_ALPHA.computeIfPresent(id, (key, current) -> {
+                float value = current * 0.78F;
+                return value < 0.015F ? null : value;
+            });
+        }
     }
 
     @SubscribeEvent
