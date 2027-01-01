@@ -85,11 +85,12 @@ public class HelperScreen extends Screen {
                 addAction("Сейчас: "+HelperColors.name()+" · "+HelperAppearance.fillName(HelperAppearance.fillIndex())+" · "+HelperAppearance.templateName(HelperAppearance.templateIndex()),
                     l+20,y+119,Math.min(350,pw-40),25,()->{},false);
             } else if(page.equals("customize_colors")){
+                boolean templateLocksColors = HelperAppearance.templateIndex()!=0;
                 for(int i=0;i<HelperColors.count();i++){
                     final int index=i; int row=i/4,col=i%4;
                     addRenderableWidget(new TranslucentButton(l+20+col*87,y+row*34,82,28,
                         Component.literal("■ "+HelperColors.nameAt(index)).withStyle(st->st.withColor(HelperColors.colorAt(index))),
-                        b->{HelperColors.select(index);rebuild();},HelperColors.selectedIndex()==index));
+                        b->{HelperColors.select(index);rebuild();},HelperColors.selectedIndex()==index,templateLocksColors));
                 }
             } else if(page.equals("customize_fill")){
                 for(int i=0;i<HelperAppearance.fillCount();i++){
@@ -208,6 +209,10 @@ public class HelperScreen extends Screen {
         for(int i=0;i<Math.min(4,renderables.size());i++)renderables.get(i).render(g,mx,my,pt);
         g.enableScissor(l+4,t+58,l+pw-4,t+ph-5);
         for(int i=4;i<renderables.size();i++)renderables.get(i).render(g,mx,my,pt);
+        if(tab.equals("Поиск")&&page.equals("customize_colors")&&HelperAppearance.templateIndex()!=0){
+            g.drawCenteredString(font,"Кастомизация цветов при выбранном шаблоне запрещена",
+                    width/2,t+66+151,0xFFB8B8B8);
+        }
         g.disableScissor();
         if((page.equals("ores")||page.equals("structures"))&&listSize>Math.max(1,(ph-125)/25)){
             int trackX=l+pw-13,trackTop=t+66,trackBottom=t+ph-52,trackH=Math.max(20,trackBottom-trackTop);
@@ -281,9 +286,17 @@ public class HelperScreen extends Screen {
     private void drawTemplate(GuiGraphics g,int x,int y,int w,int h){
         int theme=HelperAppearance.templateIndex();
         if(theme<0||theme>8)return;
-        // Nine hand-authored 64x64 materials in a single texture atlas.
-        g.blit(THEME_TEXTURE,x+8,y+65,w-16,h-74,
-                (theme%3)*64,(theme/3)*64,64,64,192,192);
+        // Tile the material over the complete panel instead of stretching one small square.
+        int u=(theme%3)*64, v=(theme/3)*64;
+        g.setColor(1.0F,1.0F,1.0F,0.30F);
+        for(int py=y+2;py<y+h-2;py+=64){
+            for(int px=x+2;px<x+w-2;px+=64){
+                int tileW=Math.min(64,x+w-2-px);
+                int tileH=Math.min(64,y+h-2-py);
+                g.blit(THEME_TEXTURE,px,py,tileW,tileH,u,v,64,64,192,192);
+            }
+        }
+        g.setColor(1.0F,1.0F,1.0F,1.0F);
     }
 
     @Override public boolean isPauseScreen(){return false;}
@@ -291,13 +304,22 @@ public class HelperScreen extends Screen {
     private static class TranslucentButton extends Button {
         private final boolean selected;
         protected TranslucentButton(int x,int y,int w,int h,Component message,OnPress press,boolean selected){
-            super(x,y,w,h,message,press,Button.DEFAULT_NARRATION);this.selected=selected;
+            this(x,y,w,h,message,press,selected,false);
+        }
+        protected TranslucentButton(int x,int y,int w,int h,Component message,OnPress press,boolean selected,boolean disabled){
+            super(x,y,w,h,message,press,Button.DEFAULT_NARRATION);this.selected=selected;this.active=!disabled;
         }
         @Override protected void renderWidget(GuiGraphics g,int mx,int my,float pt){
             int accent=HelperAppearance.templatePrimary();
-            int bg=selected?((accent&0x00FFFFFF)|0xB8000000):(isHoveredOrFocused()?0xA0446470:0x78303A46);
+            if(!active){
+                g.fill(getX(),getY(),getX()+width,getY()+height,0x88777D84);
+                g.fill(getX(),getY(),getX()+width,getY()+1,0x887F858B);
+                g.drawCenteredString(Minecraft.getInstance().font,getMessage(),getX()+width/2,getY()+(height-8)/2,0xFF85898E);
+                return;
+            }
+            int bg=selected?((accent&0x00FFFFFF)|0xD0000000):(isHoveredOrFocused()?0xD02F4652:0xB8202730);
             g.fill(getX(),getY(),getX()+width,getY()+height,bg);
-            int c=selected?accent:0xFFEEEEEE;
+            int c=selected?accent:0xFFFFFFFF;
             if(isHoveredOrFocused()||selected){g.fill(getX(),getY(),getX()+width,getY()+1,accent);g.fill(getX(),getY()+height-1,getX()+width,getY()+height,accent);}
             Component shown=getMessage();
             String raw=shown.getString();
