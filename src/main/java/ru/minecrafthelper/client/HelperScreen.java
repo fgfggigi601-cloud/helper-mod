@@ -243,13 +243,15 @@ public class HelperScreen extends Screen {
         // Classic uses the editable translucent fill only. Other themes use
         // their own 64x64 cell from the supplied 3x3 material atlas.
         if(theme<=0||theme>=9)return;
-        int u=(theme%3)*64, v=(theme/3)*64;
+        // The uploaded 3x3 atlas is 1254x1254: each material cell is 418x418.
+        final int atlasSize=1254, cellSize=418, tileSize=64;
+        int u=(theme%3)*cellSize, v=(theme/3)*cellSize;
         g.setColor(1.0F,1.0F,1.0F,0.72F);
-        for(int py=y+2;py<y+h-2;py+=64){
-            for(int px=x+2;px<x+w-2;px+=64){
-                int tileW=Math.min(64,x+w-2-px);
-                int tileH=Math.min(64,y+h-2-py);
-                g.blit(THEME_TEXTURE,px,py,u,v,tileW,tileH,192,192);
+        for(int py=y+2;py<y+h-2;py+=tileSize){
+            for(int px=x+2;px<x+w-2;px+=tileSize){
+                int tileW=Math.min(tileSize,x+w-2-px);
+                int tileH=Math.min(tileSize,y+h-2-py);
+                g.blit(THEME_TEXTURE,px,py,tileW,tileH,(float)u,(float)v,cellSize,cellSize,atlasSize,atlasSize);
             }
         }
         g.setColor(1.0F,1.0F,1.0F,1.0F);
