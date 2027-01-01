@@ -39,7 +39,7 @@ jobs:
 
       # Explicitly delete old output before building to prevent stale .class files.
       - name: Clean and build
-        run: gradle --no-daemon --refresh-dependencies clean build
+        run: gradle --no-daemon clean build
 
       # Check the actual distributable, not just the source tree.
       - name: Verify final JAR
