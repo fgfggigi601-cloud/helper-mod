@@ -79,11 +79,14 @@ public class HelperScreen extends Screen {
                 addAction("Поиск руд",l+45,y,300,25,()->{page="ores";pendingId="";rebuild();},false);
                 addAction("Поиск структур",l+45,y+35,300,25,()->{page="structures";pendingId="";rebuild();},false);
             } else if(page.equals("customize")){
-                addAction("1. Расцветка меню",l+38,y,Math.min(314,pw-76),28,()->{page="customize_colors";rebuild();},false);
-                addAction("2. Заливка фона",l+38,y+38,Math.min(314,pw-76),28,()->{page="customize_fill";rebuild();},false);
+                boolean locked = HelperAppearance.templateIndex()!=0;
+                addRenderableWidget(new TranslucentButton(l+38,y,Math.min(314,pw-76),28,
+                    Component.literal("1. Расцветка меню"),
+                    b->{page="customize_colors";rebuild();},false,locked));
+                addRenderableWidget(new TranslucentButton(l+38,y+38,Math.min(314,pw-76),28,
+                    Component.literal("2. Заливка фона"),
+                    b->{page="customize_fill";rebuild();},false,locked));
                 addAction("3. Шаблоны оформления",l+38,y+76,Math.min(314,pw-76),28,()->{page="customize_templates";rebuild();},false);
-                addAction("Сейчас: "+HelperColors.name()+" · "+HelperAppearance.fillName(HelperAppearance.fillIndex())+" · "+HelperAppearance.templateName(HelperAppearance.templateIndex()),
-                    l+20,y+119,Math.min(350,pw-40),25,()->{},false);
             } else if(page.equals("customize_colors")){
                 boolean templateLocksColors = HelperAppearance.templateIndex()!=0;
                 int paletteOffset = templateLocksColors ? 30 : 0;
@@ -202,7 +205,7 @@ public class HelperScreen extends Screen {
         g.pose().translate(width/2.0, height/2.0 + (1.0F-eased)*7.0F, 0.0);
         g.pose().scale(scale,scale,1.0F);
         g.pose().translate(-width/2.0, -height/2.0, 0.0);
-        g.fill(l,t,l+pw,t+ph,HelperAppearance.fillColor());
+        g.fill(l,t,l+pw,t+ph,HelperAppearance.templateIndex()==0?HelperAppearance.fillColor():0x18101018);
         drawTemplate(g,l,t,pw,ph);
         drawFrame(g,l,t,pw,ph);
         g.drawCenteredString(font,"Minecraft Helper",width/2,t+39,HelperAppearance.templatePrimary());
@@ -227,69 +230,20 @@ public class HelperScreen extends Screen {
         g.pose().popPose();
     }
     private void drawFrame(GuiGraphics g,int x,int y,int w,int h){
-        int theme=HelperAppearance.templateIndex();
-        int a=HelperAppearance.templatePrimary();
-        int dark=0xCC101820;
-        // Every preset has its own silhouette and corner language.
-        switch(theme){
-            case 0: // engraved classic metal
-                g.fill(x,y,x+w,y+2,a);g.fill(x,y+h-2,x+w,y+h,a);
-                g.fill(x,y,x+2,y+h,a);g.fill(x+w-2,y,x+w,y+h,a);
-                g.fill(x+5,y+5,x+w-5,y+6,0x99FFFFFF);
-                g.fill(x+5,y+h-6,x+w-5,y+h-5,0x6699AABB);
-                for(int c=0;c<4;c++){int cx=(c%2==0?x+5:x+w-10),cy=(c<2?y+5:y+h-10);g.fill(cx,cy,cx+5,cy+5,a);g.fill(cx+1,cy+1,cx+4,cy+4,dark);}
-                break;
-            case 1: // tactical camo plates and rivets
-                g.fill(x+4,y,x+w-4,y+4,a);g.fill(x+4,y+h-4,x+w-4,y+h,a);
-                g.fill(x,y+4,x+4,y+h-4,a);g.fill(x+w-4,y+4,x+w,y+h-4,a);
-                for(int i=0;i<4;i++){int cx=(i%2==0?x+4:x+w-18),cy=(i<2?y+4:y+h-18);g.fill(cx,cy,cx+14,cy+3,0xFF1E321F);g.fill(cx,cy,cx+3,cy+14,0xFF1E321F);g.fill(cx+5,cy+5,cx+9,cy+9,0xFFD4D0A0);}
-                for(int i=0;i<w-40;i+=24)g.fill(x+22+i,y+1,x+31+i,y+3,0x887D9950);
-                break;
-            case 2: // layered water currents
-                g.fill(x+7,y,x+w-7,y+2,a);g.fill(x+7,y+h-2,x+w-7,y+h,a);
-                g.fill(x,y+7,x+2,y+h-7,a);g.fill(x+w-2,y+7,x+w,y+h-7,a);
-                for(int i=0;i<4;i++){int off=i*4;g.fill(x+12+off,y+4,x+38+off,y+5,0xAA8DF7FF);g.fill(x+w-38-off,y+h-5,x+w-12-off,y+h-4,0xAA8DF7FF);}
-                break;
-            case 3: // crystalline ice corners
-                g.fill(x+10,y,x+w-10,y+2,a);g.fill(x+10,y+h-2,x+w-10,y+h,a);
-                g.fill(x,y+10,x+2,y+h-10,a);g.fill(x+w-2,y+10,x+w,y+h-10,a);
-                for(int i=0;i<4;i++){int cx=(i%2==0?x+3:x+w-15),cy=(i<2?y+3:y+h-15);g.fill(cx+5,cy,cx+7,cy+12,0xFFEAFBFF);g.fill(cx,cy+5,cx+12,cy+7,0xFFEAFBFF);g.fill(cx+2,cy+2,cx+10,cy+10,a);}
-                break;
-            case 4: // jagged obsidian and lava
-                g.fill(x+5,y,x+w-5,y+3,0xFF301719);g.fill(x+5,y+h-3,x+w-5,y+h,0xFF301719);
-                g.fill(x,y+5,x+3,y+h-5,0xFF301719);g.fill(x+w-3,y+5,x+w,y+h-5,0xFF301719);
-                for(int i=0;i<5;i++){int cx=x+10+i*18;g.fill(cx,y,cx+5,y+5,0xFFFF542E);g.fill(cx+2,y+2,cx+4,y+10,0xFFFF9A32);g.fill(x+w-15-i*18,y+h-5,x+w-10-i*18,y+h,0xFFFF542E);}
-                break;
-            case 5: // iridescent segmented frame
-                int[] rainbow={0xFFFF5555,0xFFFFAA33,0xFFFFFF55,0xFF55DD77,0xFF5599FF,0xFFBB66FF};
-                for(int i=0;i<rainbow.length;i++){int xx=x+i*w/rainbow.length;g.fill(xx,y,xx+w/rainbow.length+1,y+3,rainbow[i]);g.fill(xx,y+h-3,xx+w/rainbow.length+1,y+h,rainbow[i]);}
-                g.fill(x,y+5,x+3,y+h-5,0xFFFF77CC);g.fill(x+w-3,y+5,x+w,y+h-5,0xFF66CCFF);
-                break;
-            case 6: // vines and leaves
-                g.fill(x+5,y,x+w-5,y+2,0xFF466F36);g.fill(x+5,y+h-2,x+w-5,y+h,0xFF466F36);
-                g.fill(x,y+5,x+2,y+h-5,0xFF466F36);g.fill(x+w-2,y+5,x+w,y+h-5,0xFF466F36);
-                for(int i=0;i<5;i++){int yy=y+12+i*23;g.fill(x+2,yy,x+8,yy+2,0xFF8DBB55);g.fill(x+6,yy-3,x+12,yy+3,0xFF75A84A);g.fill(x+w-12,yy-3,x+w-6,yy+3,0xFF75A84A);}
-                break;
-            case 7: // orbital angular frame and stars
-                g.fill(x+12,y,x+w-12,y+2,a);g.fill(x+12,y+h-2,x+w-12,y+h,a);
-                g.fill(x,y+12,x+2,y+h-12,a);g.fill(x+w-2,y+12,x+w,y+h-12,a);
-                for(int i=0;i<4;i++){int cx=(i%2==0?x+3:x+w-12),cy=(i<2?y+3:y+h-12);g.fill(cx,cy,cx+9,cy+2,a);g.fill(cx,cy,cx+2,cy+9,a);g.fill(cx+4,cy+4,cx+6,cy+6,0xFFFFFFFF);}
-                break;
-            case 8: // neon double circuit rails
-                g.fill(x+8,y+2,x+w-8,y+4,a);g.fill(x+8,y+h-4,x+w-8,y+h-2,a);
-                g.fill(x+2,y+8,x+4,y+h-8,a);g.fill(x+w-4,y+8,x+w-2,y+h-8,a);
-                g.fill(x+13,y+7,x+w-13,y+8,0x887BFFFF);g.fill(x+13,y+h-8,x+w-13,y+h-7,0x887BFFFF);
-                for(int i=0;i<4;i++){int cx=(i%2==0?x+3:x+w-11),cy=(i<2?y+3:y+h-11);g.fill(cx,cy,cx+8,cy+2,0xFFFFFFFF);g.fill(cx,cy,cx+2,cy+8,0xFFFFFFFF);}
-                break;
-        }
+        int accent=HelperAppearance.templatePrimary();
+        // Keep the frame restrained; the material itself comes from the real texture atlas.
+        g.fill(x,y,x+w,y+1,accent);
+        g.fill(x,y+h-1,x+w,y+h,accent);
+        g.fill(x,y,x+1,y+h,accent);
+        g.fill(x+w-1,y,x+w,y+h,accent);
     }
 
     private void drawTemplate(GuiGraphics g,int x,int y,int w,int h){
         int theme=HelperAppearance.templateIndex();
         if(theme<0||theme>8)return;
         // Tile the material over the complete panel instead of stretching one small square.
-        int u=(theme%3)*64, v=(theme/3)*64;
-        g.setColor(1.0F,1.0F,1.0F,0.30F);
+        int u=(theme%3)*32, v=(theme/3)*32;
+        g.setColor(1.0F,1.0F,1.0F,0.72F);
         for(int py=y+2;py<y+h-2;py+=64){
             for(int px=x+2;px<x+w-2;px+=64){
                 int tileW=Math.min(64,x+w-2-px);
