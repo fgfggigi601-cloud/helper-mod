@@ -86,9 +86,10 @@ public class HelperScreen extends Screen {
                     l+20,y+119,Math.min(350,pw-40),25,()->{},false);
             } else if(page.equals("customize_colors")){
                 boolean templateLocksColors = HelperAppearance.templateIndex()!=0;
+                int paletteOffset = templateLocksColors ? 30 : 0;
                 for(int i=0;i<HelperColors.count();i++){
                     final int index=i; int row=i/4,col=i%4;
-                    addRenderableWidget(new TranslucentButton(l+20+col*87,y+row*34,82,28,
+                    addRenderableWidget(new TranslucentButton(l+20+col*87,y+paletteOffset+row*34,82,28,
                         Component.literal("■ "+HelperColors.nameAt(index)).withStyle(st->st.withColor(HelperColors.colorAt(index))),
                         b->{HelperColors.select(index);rebuild();},HelperColors.selectedIndex()==index,templateLocksColors));
                 }
@@ -210,8 +211,8 @@ public class HelperScreen extends Screen {
         g.enableScissor(l+4,t+58,l+pw-4,t+ph-5);
         for(int i=4;i<renderables.size();i++)renderables.get(i).render(g,mx,my,pt);
         if(tab.equals("Поиск")&&page.equals("customize_colors")&&HelperAppearance.templateIndex()!=0){
-            g.drawCenteredString(font,"Кастомизация цветов при выбранном шаблоне запрещена",
-                    width/2,t+66+151,0xFFB8B8B8);
+            g.drawCenteredString(font,"Кастомизация цветов при выбранном",width/2,t+70,0xFFE0E0E0);
+            g.drawCenteredString(font,"шаблоне запрещена",width/2,t+82,0xFFE0E0E0);
         }
         g.disableScissor();
         if((page.equals("ores")||page.equals("structures"))&&listSize>Math.max(1,(ph-125)/25)){
