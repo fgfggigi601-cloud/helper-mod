@@ -32,11 +32,12 @@ public final class HelperAppearance {
                 HelperColors.selectInternal(Integer.parseInt(v[0]));
                 fillIndex = clamp(Integer.parseInt(v[1]), 0, FILLS.length - 1);
                 int storedTemplate = Integer.parseInt(v[2]);
-                // Migrate old template IDs: Rainbow and Neon are removed.
-                if (storedTemplate == 5) storedTemplate = 0;
-                else if (storedTemplate == 6) storedTemplate = 5;
-                else if (storedTemplate == 7) storedTemplate = 6;
-                else if (storedTemplate == 8) storedTemplate = 0;
+                // Migrate legacy three-field settings once; new saves carry schema version 2.
+                if (v.length < 4) {
+                    if (storedTemplate == 5 || storedTemplate == 8) storedTemplate = 0;
+                    else if (storedTemplate == 6) storedTemplate = 5;
+                    else if (storedTemplate == 7) storedTemplate = 6;
+                }
                 templateIndex = clamp(storedTemplate, 0, TEMPLATES.length - 1);
             }
         } catch (Exception ignored) {}
@@ -45,7 +46,7 @@ public final class HelperAppearance {
         try {
             Path p = file();
             Files.createDirectories(p.getParent());
-            Files.writeString(p, HelperColors.selectedIndex()+","+fillIndex+","+templateIndex, StandardCharsets.UTF_8);
+            Files.writeString(p, HelperColors.selectedIndex()+","+fillIndex+","+templateIndex+",2", StandardCharsets.UTF_8);
         } catch (Exception ignored) {}
     }
     private static int clamp(int v,int min,int max){return Math.max(min,Math.min(max,v));}
