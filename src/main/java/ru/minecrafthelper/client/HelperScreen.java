@@ -253,7 +253,7 @@ public class HelperScreen extends Screen {
         // stays almost fully transparent, while the theme material is only a faint overlay.
         com.mojang.blaze3d.systems.RenderSystem.enableBlend();
         com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F,1.0F,1.0F,0.08F);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F,1.0F,1.0F,0.15F);
         g.blit(THEME_TEXTURE,x+2,y+2,w-4,h-4,(float)u,(float)v,cellSize,cellSize,atlasSize,atlasSize);
         com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F,1.0F,1.0F,1.0F);
     }
