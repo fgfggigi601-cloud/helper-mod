@@ -42,6 +42,8 @@ public class HelperScreen extends Screen {
     private static void saveMarks(){try{Path f=marksFile();Files.createDirectories(f.getParent());List<String> lines=new ArrayList<>();for(Mark m:MARKS)lines.add(Base64.getEncoder().encodeToString(m.dimension.getBytes(StandardCharsets.UTF_8))+"|"+m.x+"|"+m.y+"|"+m.z+"|"+Base64.getEncoder().encodeToString(m.note.getBytes(StandardCharsets.UTF_8)));Files.write(f,lines,StandardCharsets.UTF_8);}catch(Exception ignored){}}
 
     private static final int PANEL_W=390, PANEL_H=340;
+    private static final net.minecraft.resources.ResourceLocation THEME_TEXTURE =
+            new net.minecraft.resources.ResourceLocation("minecrafthelper", "textures/gui/theme_atlas.png");
     public HelperScreen(){super(Component.literal("Minecraft Helper"));}
     private void saveState(){savedTab=tab;savedPage=page;savedPendingId=pendingId;savedPendingName=pendingName;savedPendingType=pendingType;}
     @Override public void onClose(){saveState();Panel3DRenderer.setLocalOpen(false);HelperNetwork.setPanelOpen(false);super.onClose();}
@@ -83,11 +85,13 @@ public class HelperScreen extends Screen {
                 addAction("Сейчас: "+HelperColors.name()+" · "+HelperAppearance.fillName(HelperAppearance.fillIndex())+" · "+HelperAppearance.templateName(HelperAppearance.templateIndex()),
                     l+20,y+119,Math.min(350,pw-40),25,()->{},false);
             } else if(page.equals("customize_colors")){
+                boolean templateLocksColors = HelperAppearance.templateIndex()!=0;
+                int paletteOffset = templateLocksColors ? 30 : 0;
                 for(int i=0;i<HelperColors.count();i++){
                     final int index=i; int row=i/4,col=i%4;
-                    addRenderableWidget(new TranslucentButton(l+20+col*87,y+row*34,82,28,
+                    addRenderableWidget(new TranslucentButton(l+20+col*87,y+paletteOffset+row*34,82,28,
                         Component.literal("■ "+HelperColors.nameAt(index)).withStyle(st->st.withColor(HelperColors.colorAt(index))),
-                        b->{HelperColors.select(index);rebuild();},HelperColors.selectedIndex()==index));
+                        b->{HelperColors.select(index);rebuild();},HelperColors.selectedIndex()==index,templateLocksColors));
                 }
             } else if(page.equals("customize_fill")){
                 for(int i=0;i<HelperAppearance.fillCount();i++){
@@ -201,11 +205,15 @@ public class HelperScreen extends Screen {
         g.fill(l,t,l+pw,t+ph,HelperAppearance.fillColor());
         drawTemplate(g,l,t,pw,ph);
         drawFrame(g,l,t,pw,ph);
-        g.drawCenteredString(font,"Minecraft Helper",width/2,t+39,HelperColors.color());
+        g.drawCenteredString(font,"Minecraft Helper",width/2,t+39,HelperAppearance.templatePrimary());
         // Header controls are rendered outside the content scissor.
         for(int i=0;i<Math.min(4,renderables.size());i++)renderables.get(i).render(g,mx,my,pt);
         g.enableScissor(l+4,t+58,l+pw-4,t+ph-5);
         for(int i=4;i<renderables.size();i++)renderables.get(i).render(g,mx,my,pt);
+        if(tab.equals("Поиск")&&page.equals("customize_colors")&&HelperAppearance.templateIndex()!=0){
+            g.drawCenteredString(font,"Кастомизация цветов при выбранном",width/2,t+70,0xFFE0E0E0);
+            g.drawCenteredString(font,"шаблоне запрещена",width/2,t+82,0xFFE0E0E0);
+        }
         g.disableScissor();
         if((page.equals("ores")||page.equals("structures"))&&listSize>Math.max(1,(ph-125)/25)){
             int trackX=l+pw-13,trackTop=t+66,trackBottom=t+ph-52,trackH=Math.max(20,trackBottom-trackTop);
@@ -213,53 +221,83 @@ public class HelperScreen extends Screen {
             int visible=Math.max(1,(ph-125)/25),max=Math.max(1,listSize-visible);
             int thumbH=Math.max(13,trackH*visible/listSize);
             int thumbY=trackTop+(int)Math.round((trackH-thumbH)*scrollPosition/max);
-            g.fill(trackX-1,thumbY,trackX+4,thumbY+thumbH,HelperColors.color());
+            g.fill(trackX-1,thumbY,trackX+4,thumbY+thumbH,HelperAppearance.templatePrimary());
             g.drawCenteredString(font,"⌄",trackX-5,trackBottom+1,HelperColors.color());
         }
         g.pose().popPose();
     }
     private void drawFrame(GuiGraphics g,int x,int y,int w,int h){
-        int template=HelperAppearance.templateIndex(),accent=HelperAppearance.templatePrimary();
-        if(template==0){
-            g.fill(x,y,x+w,y+2,HelperColors.color());g.fill(x,y+h-2,x+w,y+h,HelperColors.color());
-            g.fill(x,y,x+2,y+h,HelperColors.color());g.fill(x+w-2,y,x+w,y+h,HelperColors.color());return;
-        }
-        g.fill(x,y,x+w,y+3,accent);g.fill(x,y+h-3,x+w,y+h,accent);
-        g.fill(x,y,x+3,y+h,accent);g.fill(x+w-3,y,x+w,y+h,accent);
-        g.fill(x+8,y+7,x+42,y+9,0xAAFFFFFF);g.fill(x+w-42,y+h-9,x+w-8,y+h-7,0xAAFFFFFF);
-        if(template==4){
-            g.fill(x+3,y+3,x+15,y+5,0xFFFF8A35);g.fill(x+3,y+3,x+5,y+15,0xFFFF8A35);
-            g.fill(x+w-15,y+h-5,x+w-3,y+h-3,0xFFFF8A35);g.fill(x+w-5,y+h-15,x+w-3,y+h-3,0xFFFF8A35);
-        } else if(template==3){
-            g.fill(x+5,y+5,x+18,y+7,0xFFFFFFFF);g.fill(x+5,y+5,x+7,y+18,0xFFFFFFFF);
-            g.fill(x+w-18,y+h-7,x+w-5,y+h-5,0xFFFFFFFF);
-        } else if(template==8){
-            g.fill(x+5,y+5,x+w-5,y+6,0xAAFFFFFF);g.fill(x+5,y+h-6,x+w-5,y+h-5,0xAAFFFFFF);
+        int theme=HelperAppearance.templateIndex();
+        int a=HelperAppearance.templatePrimary();
+        int dark=0xCC101820;
+        // Every preset has its own silhouette and corner language.
+        switch(theme){
+            case 0: // engraved classic metal
+                g.fill(x,y,x+w,y+2,a);g.fill(x,y+h-2,x+w,y+h,a);
+                g.fill(x,y,x+2,y+h,a);g.fill(x+w-2,y,x+w,y+h,a);
+                g.fill(x+5,y+5,x+w-5,y+6,0x99FFFFFF);
+                g.fill(x+5,y+h-6,x+w-5,y+h-5,0x6699AABB);
+                for(int c=0;c<4;c++){int cx=(c%2==0?x+5:x+w-10),cy=(c<2?y+5:y+h-10);g.fill(cx,cy,cx+5,cy+5,a);g.fill(cx+1,cy+1,cx+4,cy+4,dark);}
+                break;
+            case 1: // tactical camo plates and rivets
+                g.fill(x+4,y,x+w-4,y+4,a);g.fill(x+4,y+h-4,x+w-4,y+h,a);
+                g.fill(x,y+4,x+4,y+h-4,a);g.fill(x+w-4,y+4,x+w,y+h-4,a);
+                for(int i=0;i<4;i++){int cx=(i%2==0?x+4:x+w-18),cy=(i<2?y+4:y+h-18);g.fill(cx,cy,cx+14,cy+3,0xFF1E321F);g.fill(cx,cy,cx+3,cy+14,0xFF1E321F);g.fill(cx+5,cy+5,cx+9,cy+9,0xFFD4D0A0);}
+                for(int i=0;i<w-40;i+=24)g.fill(x+22+i,y+1,x+31+i,y+3,0x887D9950);
+                break;
+            case 2: // layered water currents
+                g.fill(x+7,y,x+w-7,y+2,a);g.fill(x+7,y+h-2,x+w-7,y+h,a);
+                g.fill(x,y+7,x+2,y+h-7,a);g.fill(x+w-2,y+7,x+w,y+h-7,a);
+                for(int i=0;i<4;i++){int off=i*4;g.fill(x+12+off,y+4,x+38+off,y+5,0xAA8DF7FF);g.fill(x+w-38-off,y+h-5,x+w-12-off,y+h-4,0xAA8DF7FF);}
+                break;
+            case 3: // crystalline ice corners
+                g.fill(x+10,y,x+w-10,y+2,a);g.fill(x+10,y+h-2,x+w-10,y+h,a);
+                g.fill(x,y+10,x+2,y+h-10,a);g.fill(x+w-2,y+10,x+w,y+h-10,a);
+                for(int i=0;i<4;i++){int cx=(i%2==0?x+3:x+w-15),cy=(i<2?y+3:y+h-15);g.fill(cx+5,cy,cx+7,cy+12,0xFFEAFBFF);g.fill(cx,cy+5,cx+12,cy+7,0xFFEAFBFF);g.fill(cx+2,cy+2,cx+10,cy+10,a);}
+                break;
+            case 4: // jagged obsidian and lava
+                g.fill(x+5,y,x+w-5,y+3,0xFF301719);g.fill(x+5,y+h-3,x+w-5,y+h,0xFF301719);
+                g.fill(x,y+5,x+3,y+h-5,0xFF301719);g.fill(x+w-3,y+5,x+w,y+h-5,0xFF301719);
+                for(int i=0;i<5;i++){int cx=x+10+i*18;g.fill(cx,y,cx+5,y+5,0xFFFF542E);g.fill(cx+2,y+2,cx+4,y+10,0xFFFF9A32);g.fill(x+w-15-i*18,y+h-5,x+w-10-i*18,y+h,0xFFFF542E);}
+                break;
+            case 5: // iridescent segmented frame
+                int[] rainbow={0xFFFF5555,0xFFFFAA33,0xFFFFFF55,0xFF55DD77,0xFF5599FF,0xFFBB66FF};
+                for(int i=0;i<rainbow.length;i++){int xx=x+i*w/rainbow.length;g.fill(xx,y,xx+w/rainbow.length+1,y+3,rainbow[i]);g.fill(xx,y+h-3,xx+w/rainbow.length+1,y+h,rainbow[i]);}
+                g.fill(x,y+5,x+3,y+h-5,0xFFFF77CC);g.fill(x+w-3,y+5,x+w,y+h-5,0xFF66CCFF);
+                break;
+            case 6: // vines and leaves
+                g.fill(x+5,y,x+w-5,y+2,0xFF466F36);g.fill(x+5,y+h-2,x+w-5,y+h,0xFF466F36);
+                g.fill(x,y+5,x+2,y+h-5,0xFF466F36);g.fill(x+w-2,y+5,x+w,y+h-5,0xFF466F36);
+                for(int i=0;i<5;i++){int yy=y+12+i*23;g.fill(x+2,yy,x+8,yy+2,0xFF8DBB55);g.fill(x+6,yy-3,x+12,yy+3,0xFF75A84A);g.fill(x+w-12,yy-3,x+w-6,yy+3,0xFF75A84A);}
+                break;
+            case 7: // orbital angular frame and stars
+                g.fill(x+12,y,x+w-12,y+2,a);g.fill(x+12,y+h-2,x+w-12,y+h,a);
+                g.fill(x,y+12,x+2,y+h-12,a);g.fill(x+w-2,y+12,x+w,y+h-12,a);
+                for(int i=0;i<4;i++){int cx=(i%2==0?x+3:x+w-12),cy=(i<2?y+3:y+h-12);g.fill(cx,cy,cx+9,cy+2,a);g.fill(cx,cy,cx+2,cy+9,a);g.fill(cx+4,cy+4,cx+6,cy+6,0xFFFFFFFF);}
+                break;
+            case 8: // neon double circuit rails
+                g.fill(x+8,y+2,x+w-8,y+4,a);g.fill(x+8,y+h-4,x+w-8,y+h-2,a);
+                g.fill(x+2,y+8,x+4,y+h-8,a);g.fill(x+w-4,y+8,x+w-2,y+h-8,a);
+                g.fill(x+13,y+7,x+w-13,y+8,0x887BFFFF);g.fill(x+13,y+h-8,x+w-13,y+h-7,0x887BFFFF);
+                for(int i=0;i<4;i++){int cx=(i%2==0?x+3:x+w-11),cy=(i<2?y+3:y+h-11);g.fill(cx,cy,cx+8,cy+2,0xFFFFFFFF);g.fill(cx,cy,cx+2,cy+8,0xFFFFFFFF);}
+                break;
         }
     }
 
     private void drawTemplate(GuiGraphics g,int x,int y,int w,int h){
-        int template=HelperAppearance.templateIndex();
-        if(template==0)return;
-        switch(template){
-            case 1:
-                for(int i=0;i<8;i++){int px=x+18+(i*47)%(Math.max(1,w-42));int py=y+68+(i*31)%(Math.max(1,h-100));g.fill(px,py,px+22,py+7,0x335E7D38);g.fill(px+7,py+7,px+30,py+13,0x33404F2D);}break;
-            case 2:
-                for(int i=0;i<7;i++){int py=y+70+i*31;if(py<y+h-12)g.fill(x+12+(i%2)*18,py,x+w-12,py+1,0x4435D9F0);}break;
-            case 3:
-                for(int i=0;i<9;i++){int px=x+20+(i*41)%(Math.max(1,w-40));int py=y+68+(i*29)%(Math.max(1,h-90));g.fill(px,py,px+5,py+5,0x55FFFFFF);g.fill(px-3,py+2,px+8,py+3,0x55FFFFFF);}break;
-            case 4:
-                for(int i=0;i<10;i++){int px=x+15+(i*37)%(Math.max(1,w-30));int py=y+70+(i*23)%(Math.max(1,h-90));g.fill(px,py,px+3,py+8,0x66FF6A28);}break;
-            case 5:
-                int[] rainbow={0x22FF5555,0x22FFAA33,0x22FFFF55,0x2233DD77,0x223399FF,0x228855DD};
-                for(int i=0;i<rainbow.length;i++)g.fill(x+8,y+68+i*8,x+w-8,y+72+i*8,rainbow[i]);break;
-            case 6:
-                for(int i=0;i<9;i++){int px=x+12+(i*33)%(Math.max(1,w-24));g.fill(px,y+68,px+2,y+h-12,0x3376A85A);}break;
-            case 7:
-                for(int i=0;i<18;i++){int px=x+12+(i*23)%(Math.max(1,w-24));int py=y+66+(i*17)%(Math.max(1,h-78));g.fill(px,py,px+2,py+2,0x88DCCBFF);}break;
-            case 8:
-                for(int i=0;i<6;i++){int py=y+72+i*35;if(py<y+h-8)g.fill(x+8,py,x+w-8,py+1,0x2239F5E5);}break;
+        int theme=HelperAppearance.templateIndex();
+        if(theme<0||theme>8)return;
+        // Tile the material over the complete panel instead of stretching one small square.
+        int u=(theme%3)*64, v=(theme/3)*64;
+        g.setColor(1.0F,1.0F,1.0F,0.30F);
+        for(int py=y+2;py<y+h-2;py+=64){
+            for(int px=x+2;px<x+w-2;px+=64){
+                int tileW=Math.min(64,x+w-2-px);
+                int tileH=Math.min(64,y+h-2-py);
+                g.blit(THEME_TEXTURE,px,py,tileW,tileH,u,v,64,64,192,192);
+            }
         }
+        g.setColor(1.0F,1.0F,1.0F,1.0F);
     }
 
     @Override public boolean isPauseScreen(){return false;}
@@ -267,13 +305,23 @@ public class HelperScreen extends Screen {
     private static class TranslucentButton extends Button {
         private final boolean selected;
         protected TranslucentButton(int x,int y,int w,int h,Component message,OnPress press,boolean selected){
-            super(x,y,w,h,message,press,Button.DEFAULT_NARRATION);this.selected=selected;
+            this(x,y,w,h,message,press,selected,false);
+        }
+        protected TranslucentButton(int x,int y,int w,int h,Component message,OnPress press,boolean selected,boolean disabled){
+            super(x,y,w,h,message,press,Button.DEFAULT_NARRATION);this.selected=selected;this.active=!disabled;
         }
         @Override protected void renderWidget(GuiGraphics g,int mx,int my,float pt){
-            int bg=selected?0xB944BFAE:(isHoveredOrFocused()?0xA0446470:0x78303A46);
+            int accent=HelperAppearance.templatePrimary();
+            if(!active){
+                g.fill(getX(),getY(),getX()+width,getY()+height,0x88777D84);
+                g.fill(getX(),getY(),getX()+width,getY()+1,0x887F858B);
+                g.drawCenteredString(Minecraft.getInstance().font,getMessage(),getX()+width/2,getY()+(height-8)/2,0xFF85898E);
+                return;
+            }
+            int bg=selected?((accent&0x00FFFFFF)|0xD0000000):(isHoveredOrFocused()?0xD02F4652:0xB8202730);
             g.fill(getX(),getY(),getX()+width,getY()+height,bg);
-            int c=selected?HelperColors.color():0xFFEEEEEE;
-            if(isHoveredOrFocused()||selected){g.fill(getX(),getY(),getX()+width,getY()+1,HelperColors.color());g.fill(getX(),getY()+height-1,getX()+width,getY()+height,HelperColors.color());}
+            int c=selected?accent:0xFFFFFFFF;
+            if(isHoveredOrFocused()||selected){g.fill(getX(),getY(),getX()+width,getY()+1,accent);g.fill(getX(),getY()+height-1,getX()+width,getY()+height,accent);}
             Component shown=getMessage();
             String raw=shown.getString();
             if(Minecraft.getInstance().font.width(raw)>width-10){
