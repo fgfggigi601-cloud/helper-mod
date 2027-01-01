@@ -1,3 +1,4 @@
+
 pluginManagement {
     repositories {
         maven {
@@ -7,14 +8,6 @@ pluginManagement {
                 includeModule('net.minecraftforge', 'DiffPatch')
             }
         }
-        maven {
-            url = 'https://maven.minecraftforge.net'
-        }
-        gradlePluginPortal()
-    }
-}
-        // ForgeGradle's transitive plugin dependencies (including JarJarMetadata/JarJarSelector)
-        // are mirrored on NeoForged Maven. Keep it BEFORE the Plugin Portal so Gradle can resolve them.
         maven {
             name = 'NeoForged'
             url = 'https://maven.neoforged.net/releases/'
