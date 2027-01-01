@@ -34,6 +34,9 @@ minecraft {
 }
 
 repositories { mavenCentral() }
+
+// Reuse the existing project's artwork without duplicating the binary PNG files.
+sourceSets.main.resources.srcDir('../src/main/resources/assets')
 dependencies { minecraft 'net.minecraftforge:forge:1.16.5-36.2.39' }
 
 jar {
