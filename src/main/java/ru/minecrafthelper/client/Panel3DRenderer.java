@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -53,6 +54,23 @@ public final class Panel3DRenderer {
     public static void setRemoteOpen(UUID id, boolean open) {
         if (open) REMOTE_OPEN.put(id, true);
         else REMOTE_OPEN.remove(id);
+    }
+
+    /**
+     * The local player model is not rendered in first person, so a player-head
+     * RenderPlayerEvent can never display the logo for the local player there.
+     * Show the same logo as a small marker at the top-center of the first-person
+     * view while the menu is open. Other players still see the world-space logo.
+     */
+    @SubscribeEvent
+    public static void renderLocalFirstPersonLogo(RenderGuiOverlayEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!localOpen || mc.player == null || mc.level == null
+                || !mc.options.getCameraType().isFirstPerson()) return;
+
+        int x = (event.getWindow().getGuiScaledWidth() - 42) / 2;
+        int y = 8;
+        event.getGuiGraphics().blit(LOGO, x, y, 0, 0, 42, 42, 256, 256);
     }
 
     @SubscribeEvent

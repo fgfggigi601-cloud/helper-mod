@@ -103,8 +103,10 @@ public final class OreScanner {
         float r=HelperColors.red(),g=HelperColors.green(),b=HelperColors.blue();
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
-        // If any block in a vein is within three blocks of the player, fade the
-        // entire connected vein. Otherwise retain the normal strong outline.
+        // Focus mode: as soon as the player is within three blocks of a vein,
+        // keep only nearby vein(s) visible (faded) and hide every other scanned
+        // ore vein completely. When no vein is close, show all veins normally.
+        List<List<BlockPos>> closeVeins = new ArrayList<>();
         for (List<BlockPos> vein : VEINS) {
             boolean close = false;
             for (BlockPos pos : vein) {
@@ -113,7 +115,14 @@ public final class OreScanner {
                     break;
                 }
             }
-            float alpha = close ? 0.18F : 1.0F;
+            if (close) closeVeins.add(vein);
+        }
+
+        boolean focusMode = !closeVeins.isEmpty();
+        for (List<BlockPos> vein : VEINS) {
+            boolean close = closeVeins.contains(vein);
+            if (focusMode && !close) continue; // Fully hide all other ores.
+            float alpha = focusMode ? 0.18F : 1.0F;
             for (BlockPos pos : vein) {
                 LevelRenderer.renderLineBox(pose,lines,new AABB(pos).inflate(0.015),r,g,b,alpha);
             }
